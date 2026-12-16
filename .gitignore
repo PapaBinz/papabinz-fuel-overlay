@@ -5,3 +5,8 @@ erreurs.txt
 consommations.json
 journal_carburant.csv
 puits.json
+calibrations.json
+appui_appris.json
+journal_calibration.csv
+journal_temperature.csv
+sons_generes/
