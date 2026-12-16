@@ -1,5 +1,9 @@
 # PapaBinZ Tire/Damage Overlay for iRacing
 
+**New in 0.12:** the top bar shows the full name "PapaBinZ Tire/Damage **iRacing**", so it is not mixed up with the [Le Mans Ultimate version](../lmu-tire-damage-overlay). In demo mode it shows "DEMO · PapaBinZ Tire/Damage iRacing", and in compact view "iRacing". If there is not enough room next to the name, the track temperature is hidden. Nothing else changes: keep your calibration files and unzip the new version over the old folder.
+
+![Top bar in 0.12: demo and live, detailed and compact](screenshots/top_bar.png)
+
 A free tyre overlay for iRacing, written in Python. It **estimates** the wear and temperature of each tyre live, lap after lap, and shows them on a top view of the car. Since version 0.10, it also shows an **estimated impact zone** after a hit, and a red **downforce loss** warning about 2 seconds after the hit. Since version 0.11, the damage flashes for 15 seconds at most, then stays lit, without flashing, until the car is repaired.
 
 ![Detailed view](screenshots/detailed.png)

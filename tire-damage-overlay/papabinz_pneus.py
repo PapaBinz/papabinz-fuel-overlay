@@ -2,6 +2,7 @@
 """
 PapaBinZ Tire/Damage Overlay - Usure et temperature des pneus estimees en temps reel (iRacing)
 =================================================================================
+Version 0.12 (top bar: full name "PapaBinZ Tire/Damage iRacing", so it is not mixed up with the LMU version)
 Version 0.11 (damage: flashes 15 s at most, then a steady warning until repaired)
 Version 0.10 (estimated impact zone and front / rear downforce loss warning)
 Lancement :   python papabinz_pneus.py          (avec iRacing)
@@ -1255,22 +1256,32 @@ class Overlay:
         c, s = self.canvas, self.echelle
         f = lambda t: (POLICE, int(t * s), "bold")
         h = 24 if compact else 30
+        fin_titre = 0
+        # version 0.12 : le nom complet avec le simulateur, pour ne pas confondre avec la version LMU
         if self.demo:
             c.create_rectangle(0, 0, self.W, h * s, fill="#ff8c1a", outline="")
-            c.create_text(10 * s, h / 2 * s, anchor="w",
-                          text="DEMO" if compact else "DEMO MODE · not iRacing",
-                          fill="#111", font=f(10))
+            if compact:
+                c.create_text(10 * s, h / 2 * s, anchor="w", text="DEMO · iRacing",
+                              fill="#111", font=f(10))
+            else:
+                t = c.create_text(10 * s, h / 2 * s, anchor="w", text="DEMO · PapaBinZ Tire/Damage",
+                                  fill="#111", font=f(9))
+                t = c.create_text(c.bbox(t)[2] + 4 * s, h / 2 * s, anchor="w", text="iRacing",
+                                  fill="#ffffff", font=f(10))
+                fin_titre = c.bbox(t)[2]
         else:
             c.create_rectangle(0, 0, self.W, h * s, fill=self.PANNEAU, outline="")
             connecte = self.modele is not None
             c.create_oval(10 * s, (h / 2 - 4.5) * s, 19 * s, (h / 2 + 4.5) * s,
                           fill="#2ecc71" if connecte else "#ff3b3b", outline="")
-            c.create_text(25 * s, h / 2 * s, anchor="w",
-                          text="iRacing" if connecte else ("not connected" if compact else "iRacing not connected"),
-                          fill=self.TEXTE, font=f(10))
-            if connecte and not compact:
-                c.create_text(88 * s, h / 2 * s, anchor="w", text="PapaBinZ Tire/Damage",
-                              fill="#5fd4e6", font=f(9))
+            x = 25 * s
+            if not compact:
+                t = c.create_text(x, h / 2 * s, anchor="w", text="PapaBinZ Tire/Damage",
+                                  fill="#5fd4e6" if connecte else self.GRIS, font=f(9))
+                x = c.bbox(t)[2] + 4 * s
+            t = c.create_text(x, h / 2 * s, anchor="w", text="iRacing",
+                              fill=self.TEXTE, font=f(10))
+            fin_titre = c.bbox(t)[2]
         # boutons cliquables : [ - ] [ + ] [ SON / MUET ]
         self.boutons = []
         bh = h - 8
@@ -1290,8 +1301,10 @@ class Overlay:
             x = x1 - 4
         tp = self.src.get("TrackTempCrew") if self.modele else None
         if tp is not None and not compact:
-            c.create_text((x - 6) * s, h / 2 * s, anchor="e", text=f"Track {tp:.0f}°C",
+            t = c.create_text((x - 6) * s, h / 2 * s, anchor="e", text=f"Track {tp:.0f}°C",
                           fill="#111" if self.demo else self.GRIS, font=f(9))
+            if c.bbox(t)[0] < fin_titre + 6 * s:      # pas assez de place a cote du nom : on cache
+                c.delete(t)
 
     def _dessiner(self):
         c, s = self.canvas, self.echelle
