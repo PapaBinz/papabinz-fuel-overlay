@@ -32,6 +32,8 @@ EXACT = {
     # entete et attente
     "MODE DÉMO · pas iRacing": "DEMO MODE · not iRacing",
     "DÉMO": "DEMO",
+    "DÉMO · iRacing": "DEMO · iRacing",            # version 0.9.18
+    "DÉMO · PapaBinZ Fuel": "DEMO · PapaBinZ Fuel",
     "iRacing non connecté": "iRacing not connected",
     "non connecté": "not connected",
     "En attente d'iRacing...": "Waiting for iRacing...",

@@ -6,6 +6,10 @@ A small, free fuel overlay for iRacing, written in Python. It measures your fuel
 
 ![Banner view](screenshots/banner.png)
 
+**New in 0.9.18:** the top bar shows the full name "PapaBinZ Fuel **iRacing**", like the iRacing Tire/Damage Overlay 0.12, so it is not mixed up with the Le Mans Ultimate overlays. In demo mode it shows "DEMO · PapaBinZ Fuel iRacing", and in compact view "iRacing". Nothing else changes: keep `consommations.json` and your settings, and unzip the new version over the old folder.
+
+![Top bar in 0.9.18: detailed, compact and banner (demo)](screenshots/top_bar.png)
+
 ## Also here: PapaBinZ Tire/Damage Overlay for iRacing
 This repository also has a free **tyre and damage overlay** in the [`tire-damage-overlay`](tire-damage-overlay) folder. It estimates the wear and temperature of each tyre live, and recalibrates at each pit stop. It also shows the estimated impact zone after a hit, and a red front or rear downforce loss warning about 2 seconds after the hit. Since version 0.11, damage flashes for 15 seconds at most, then stays lit until the car is repaired. See the [iRacing Tire/Damage Overlay README](tire-damage-overlay/README.md), or download it from the [latest iRacing Tire/Damage release](https://github.com/PapaBinz/papabinz-fuel-overlay/releases/tag/tire-v0.12).
 

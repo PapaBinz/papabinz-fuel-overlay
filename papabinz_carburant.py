@@ -36,7 +36,7 @@ from incident_devant import DetecteurIncident, DEFAUT_INCIDENT
 from stream_deck import RaccourcisStreamDeck, TOUCHES_DEFAUT, PLAN as PLAN_DECK, ACTIONS as ACTIONS_DECK
 from pneus_deck import CommandesPneus
 
-VERSION = "0.9.17"
+VERSION = "0.9.18"
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 F_CONFIG = os.path.join(DOSSIER, "config.json")
 F_MEMOIRE = os.path.join(DOSSIER, "consommations.json")
@@ -1663,19 +1663,26 @@ class Overlay:
         c, s = self.canvas, self.echelle
         f = lambda t: (POLICE, int(t * s), "bold")
         h = 24 if compact else 30
+        # version 0.9.18 : le nom complet avec le simulateur, comme l'overlay pneus iRacing 0.12
         if self.demo:
             c.create_rectangle(0, 0, self.W, h * s, fill="#ff8c1a", outline="")
-            c.create_text(10 * s, h / 2 * s, anchor="w",
-                          text="DÉMO" if compact else "MODE DÉMO · pas iRacing", fill="#111", font=f(10))
+            if compact:
+                c.create_text(10 * s, h / 2 * s, anchor="w", text="DÉMO · iRacing", fill="#111", font=f(10))
+            else:
+                t = c.create_text(10 * s, h / 2 * s, anchor="w", text="DÉMO · PapaBinZ Fuel",
+                                  fill="#111", font=f(9))
+                c.create_text(c.bbox(t)[2] + 4 * s, h / 2 * s, anchor="w", text="iRacing",
+                              fill="#ffffff", font=f(10))
         else:
             c.create_rectangle(0, 0, self.W, h * s, fill=self.PANNEAU, outline="")
             c.create_oval(10 * s, (h / 2 - 4.5) * s, 19 * s, (h / 2 + 4.5) * s,
                           fill="#2ecc71" if self.connecte else "#ff3b3b", outline="")
-            c.create_text(25 * s, h / 2 * s, anchor="w",
-                          text="iRacing" if self.connecte else ("non connecté" if compact else "iRacing non connecté"),
-                          fill=self.TEXTE, font=f(10))
-            if self.connecte and not compact:
-                c.create_text(88 * s, h / 2 * s, anchor="w", text="PapaBinZ Fuel", fill=self.CYAN, font=f(9))
+            x = 25 * s
+            if not compact:
+                t = c.create_text(x, h / 2 * s, anchor="w", text="PapaBinZ Fuel",
+                                  fill=self.CYAN if self.connecte else self.GRIS, font=f(9))
+                x = c.bbox(t)[2] + 4 * s
+            c.create_text(x, h / 2 * s, anchor="w", text="iRacing", fill=self.TEXTE, font=f(10))
         x = (self.W / s) - 6
         bh = h - 8
         for txt, bw, action, actif in (("+", 22, lambda: self._zoom(0.05), False),
