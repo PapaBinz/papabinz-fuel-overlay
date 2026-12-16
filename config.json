@@ -1,0 +1,95 @@
+{
+  "affichage": {
+    "x": 200,
+    "y": 200,
+    "echelle": 1.0,
+    "opacite": 0.9,
+    "mode": "detaille",
+    "langue": "en"
+  },
+  "reglages": {
+    "marge_tours": 1.0,
+    "seuil_alerte_tours": 2,
+    "auto": true
+  },
+  "calcul": {
+    "tours_moyenne": 5,
+    "mode_prudent": false,
+    "ecart_tour_lent_pct": 10
+  },
+  "envoi": {
+    "ecart_min_litres": 0.5,
+    "decocher_si_suffisant": true,
+    "essai_litres": 10,
+    "suivre_boite_noire": true
+  },
+  "sortie_puits": {
+    "actif": true,
+    "bulle_arriere_s": 30.0,
+    "orange_arriere_s": 12.0,
+    "bulle_avant_s": 10.0,
+    "rouge_avant_s": 3.0,
+    "classe_seulement": true,
+    "signal_depart": true,
+    "contour_course": true,
+    "regle_pneus": "auto"
+  },
+  "stream_deck": {
+    "actif": true,
+    "touches": {
+      "moins_1": "F13",
+      "plus_1": "F14",
+      "moins_5": "F15",
+      "plus_5": "F16",
+      "moins_10": "F17",
+      "plus_10": "F18",
+      "zero": "F19",
+      "calcul": "F20",
+      "plein": "F21",
+      "saisie": "F22",
+      "auto": "F23",
+      "affichage": "F24",
+      "moins_25": "Maj+F13",
+      "plus_25": "Maj+F14",
+      "moins_50": "Maj+F15",
+      "plus_50": "Maj+F16",
+      "pompe": "Maj+F17",
+      "tear_off": "Maj+F18",
+      "reparation": "Maj+F19",
+      "pluie": "Maj+F20",
+      "sec": "Maj+F21",
+      "annuler_options": "Maj+F22",
+      "pneus_4": "Maj+F23",
+      "pneus_basculer": "Maj+F24",
+      "pneu_avg": "Alt+F13",
+      "pneu_avd": "Alt+F14",
+      "pneu_arg": "Alt+F15",
+      "pneu_ard": "Alt+F16",
+      "pression_moins_1": "Alt+F17",
+      "pression_moins_2": "Alt+F18",
+      "pression_moins_3": "Alt+F19",
+      "pression_plus_1": "Alt+F20",
+      "pression_plus_2": "Alt+F21",
+      "pression_plus_3": "Alt+F22",
+      "info_susp": "Alt+F23",
+      "info_body": "Alt+F24",
+      "q10": "",
+      "q20": "",
+      "q30": "",
+      "q40": "",
+      "q50": "",
+      "q60": "",
+      "marge_moins": "",
+      "marge_plus": "",
+      "cacher": "",
+      "taille_moins": "",
+      "taille_plus": "",
+      "langue": ""
+    },
+    "plan": 2
+  },
+  "pneus": {
+    "unite_pression": "kpa",
+    "kpa_par_dixieme": 1.0
+  }
+}

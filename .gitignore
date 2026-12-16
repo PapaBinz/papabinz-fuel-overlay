@@ -1,0 +1,7 @@
+__pycache__/
+demo_*
+diagnostic.txt
+erreurs.txt
+consommations.json
+journal_carburant.csv
+puits.json
