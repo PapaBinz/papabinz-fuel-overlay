@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-PapaBinZ Tire Overlay - Modele d'estimation de l'usure des pneus
+PapaBinZ Tire/Damage Overlay - Modele d'estimation de l'usure des pneus
 ============================================================
 iRacing ne publie l'usure reelle (LFwearL/M/R, etc.) que lorsque la voiture
 est immobile dans son puits. Ce module ESTIME l'usure en direct a partir des

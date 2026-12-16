@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """
-PapaBinZ Tire Overlay - Usure et temperature des pneus estimees en temps reel (iRacing)
+PapaBinZ Tire/Damage Overlay - Usure et temperature des pneus estimees en temps reel (iRacing)
 =================================================================================
+Version 0.11 (damage: flashes 15 s at most, then a steady warning until repaired)
 Version 0.10 (estimated impact zone and front / rear downforce loss warning)
 Lancement :   python papabinz_pneus.py          (avec iRacing)
               python papabinz_pneus.py --demo   (simulation, sans iRacing)
@@ -468,7 +469,7 @@ class Overlay:
         self.mode = a.get("mode", "detaille")
         self.alpha = a.get("opacite", 0.9)
         self.root = tk.Tk()
-        self.root.title("PapaBinZ Tire Overlay")
+        self.root.title("PapaBinZ Tire/Damage Overlay")
         self.root.overrideredirect(True)
         self.root.attributes("-topmost", True)
         try:
@@ -852,6 +853,21 @@ class Overlay:
     ZONES_EN = {"AV": "FRONT", "AV G": "FRONT L", "G": "LEFT", "AR G": "REAR L",
                 "AR": "REAR", "AR D": "REAR R", "D": "RIGHT", "AV D": "FRONT R"}
 
+    def _duree_clignote(self):
+        """Version 0.11 : les degats clignotent 15 s au maximum, puis restent allumes fixes."""
+        cl = self.cfg["degats"].get("clignoter_s", 15)
+        return 15.0 if cl <= 0 else min(float(cl), 15.0)
+
+    def _allume_degat(self, t0):
+        """True = couleur vive. Clignote les 15 premieres secondes apres t0, puis reste vive."""
+        if time.time() - t0 < self._duree_clignote():
+            return self.clignote
+        return True
+
+    def _fond_perte(self):
+        recent = max(v["t"] for v in self.degats.perte.values())
+        return "#ff3b3b" if self._allume_degat(recent) else "#7a1010"
+
     def _texte_perte(self):
         p = self.degats.perte
         if not p:
@@ -890,10 +906,8 @@ class Overlay:
             return
         c, s = self.canvas, self.echelle
         L = bas - haut
-        maint = time.time()
-        cl = self.cfg["degats"].get("clignoter_s", 10)
         for z, info in self.degats.zones.items():
-            if (cl == 0 or maint - info["t"] < cl) and not self.clignote:
+            if not self._allume_degat(info["t"]):
                 continue
             dx1, fy1, dx2, fy2 = self.ZONES_GEO[z]
             self._rrect((cx + dx1 * demi) * s, (haut + fy1 * L) * s, (cx + dx2 * demi) * s,
@@ -904,7 +918,8 @@ class Overlay:
             else:               # aileron arriere
                 y1, y2 = bas - 3, bas + 8
             c.create_rectangle((cx - 1.1 * demi) * s, y1 * s, (cx + 1.1 * demi) * s, y2 * s,
-                               fill="#ff3b3b" if self.clignote else "#ffffff", outline="#ff3b3b",
+                               fill="#ff3b3b" if self._allume_degat(perte["t"]) else "#ffffff",
+                               outline="#ff3b3b",
                                width=max(1, int(s)))
 
     def _plein_ecran_appui(self):
@@ -1254,7 +1269,7 @@ class Overlay:
                           text="iRacing" if connecte else ("not connected" if compact else "iRacing not connected"),
                           fill=self.TEXTE, font=f(10))
             if connecte and not compact:
-                c.create_text(88 * s, h / 2 * s, anchor="w", text="PapaBinZ Tire Overlay",
+                c.create_text(88 * s, h / 2 * s, anchor="w", text="PapaBinZ Tire/Damage",
                               fill="#5fd4e6", font=f(9))
         # boutons cliquables : [ - ] [ + ] [ SON / MUET ]
         self.boutons = []
@@ -1316,7 +1331,7 @@ class Overlay:
         perte = self._texte_perte() if self.cfg["degats"].get("actif", True) else None
         dg = self._texte_degats()
         if perte:
-            fond = "#ff3b3b" if self.clignote else "#7a1010"
+            fond = self._fond_perte()
             c.create_rectangle(4 * s, 226 * s, self.W - 4 * s, 246 * s, fill=fond, outline="")
             txt, coul = perte, "#ffffff"
         elif maint < fin:
@@ -1388,7 +1403,7 @@ class Overlay:
         perte = self._texte_perte() if self.cfg["degats"].get("actif", True) else None
         dg = self._texte_degats()
         if perte:
-            fond = "#ff3b3b" if self.clignote else "#7a1010"
+            fond = self._fond_perte()
             c.create_rectangle(4 * s, 295 * s, self.W - 4 * s, self.H - 3, fill=fond, outline="")
             c.create_text(self.W / 2, 309 * s, text=perte, fill="#ffffff", font=f(15))
             c.create_text(self.W / 2, 328 * s, text=(dg[0] if dg else "estimated from ride height"),
@@ -1429,6 +1444,6 @@ if __name__ == "__main__":
     if not demo:
         verrou = verrou_instance(47832)            # une seule copie a la fois
         if verrou is None:
-            avertir_deja_ouvert("PapaBinZ Tire Overlay")
+            avertir_deja_ouvert("PapaBinZ Tire/Damage Overlay")
             sys.exit(0)
     Overlay(demo=demo, auto=auto).demarrer()

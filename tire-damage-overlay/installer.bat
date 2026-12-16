@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-echo Installing the modules for PapaBinZ Tire Overlay...
+echo Installing the modules for PapaBinZ Tire/Damage Overlay...
 py -m pip install --upgrade pyirsdk pyttsx3 pyyaml
 if errorlevel 1 (
   echo.

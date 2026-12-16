@@ -71,7 +71,7 @@
     "seuil_impact_g": 2.0,
     "seuil_moyen_g": 3.5,
     "seuil_fort_g": 6.0,
-    "clignoter_s": 10,
+    "clignoter_s": 15,
     "perte_appui": true,
     "perte_appui_pct": 30,
     "vitesse_min_kmh": 130,

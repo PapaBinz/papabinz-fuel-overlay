@@ -11,7 +11,7 @@ import subprocess
 import sys
 
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
-NOM = "PapaBinZ Tire Overlay"
+NOM = "PapaBinZ Tire-Damage Overlay"
 SCRIPT = "papabinz_pneus.py"
 
 

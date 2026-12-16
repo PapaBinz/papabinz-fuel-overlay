@@ -6,10 +6,10 @@ A small, free fuel overlay for iRacing, written in Python. It measures your fuel
 
 ![Banner view](screenshots/banner.png)
 
-## Also here: PapaBinZ Tire Overlay
-This repository also has a free **tyre overlay** in the [`tire-overlay`](tire-overlay) folder. It estimates the wear and temperature of each tyre live, and recalibrates at each pit stop. Since version 0.10, it also shows the estimated impact zone after a hit, and a flashing red front or rear downforce loss warning about 2 seconds after the hit. See the [Tire Overlay README](tire-overlay/README.md).
+## Also here: PapaBinZ Tire/Damage Overlay
+This repository also has a free **tyre and damage overlay** in the [`tire-damage-overlay`](tire-damage-overlay) folder. It estimates the wear and temperature of each tyre live, and recalibrates at each pit stop. It also shows the estimated impact zone after a hit, and a red front or rear downforce loss warning about 2 seconds after the hit. Since version 0.11, damage flashes for 15 seconds at most, then stays lit until the car is repaired. See the [Tire/Damage Overlay README](tire-damage-overlay/README.md), or download it from the [latest Tire/Damage release](https://github.com/PapaBinz/papabinz-fuel-overlay/releases/tag/tire-v0.11).
 
-![Tire Overlay: impact zone and downforce loss](tire-overlay/screenshots/damage.png)
+![Tire/Damage Overlay: impact zone and downforce loss](tire-damage-overlay/screenshots/damage.png)
 
 ## iRacing-legal
 - It only reads the public telemetry from the **official iRacing SDK** (through [pyirsdk](https://github.com/kutu/pyirsdk)). It never reads hidden memory.

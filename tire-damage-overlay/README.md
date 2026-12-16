@@ -1,6 +1,6 @@
-# PapaBinZ Tire Overlay for iRacing
+# PapaBinZ Tire/Damage Overlay for iRacing
 
-A free tyre overlay for iRacing, written in Python. It **estimates** the wear and temperature of each tyre live, lap after lap, and shows them on a top view of the car. Since version 0.10, it also shows an **estimated impact zone** after a hit, and a flashing red **downforce loss** warning about 2 seconds after the hit.
+A free tyre overlay for iRacing, written in Python. It **estimates** the wear and temperature of each tyre live, lap after lap, and shows them on a top view of the car. Since version 0.10, it also shows an **estimated impact zone** after a hit, and a red **downforce loss** warning about 2 seconds after the hit. Since version 0.11, the damage flashes for 15 seconds at most, then stays lit, without flashing, until the car is repaired.
 
 ![Detailed view](screenshots/detailed.png)
 
@@ -37,7 +37,7 @@ Built and tested mostly with the McLaren 720S GT3 EVO at Spa. It works with any 
   - **yellow:** light hit (a 2 to 3.5 G spike) ;
   - **orange:** medium hit (3.5 to 6 G) ;
   - **red:** heavy hit (6 G or more).
-- The zone **flashes for 10 seconds**, then stays lit until the car is repaired. The bottom of the panel says, for example, "REAR L HIT (medium)".
+- The zone **flashes for 15 seconds**, then stays lit, without flashing, until the car is repaired. The bottom of the panel says, for example, "REAR L HIT (medium)".
 - It says "HIT", not "wing broken": the overlay knows where the hit came from, not which part is damaged.
 - A smaller spike also counts when iRacing adds an incident to your count at the same moment.
 
@@ -50,12 +50,12 @@ Built and tested mostly with the McLaren 720S GT3 EVO at Spa. It works with any 
 - **Before the race**, the overlay learns your car's normal ride height, front and rear, by speed, fuel load and acceleration. At high speed, downforce pushes the car down. This learning happens on its own while you drive normally, in practice or qualifying. It is saved for each car and track in `appui_appris.json`. The bottom right of the panel shows "Downforce: learning 40 %", then "Downforce: learned".
 - **After a hit**, it waits 1 second for the suspension to settle. Then it compares the real ride height to the normal one for 0.6 seconds. If one axle has lost at least 30 % of the squash that downforce normally gives:
   - the whole panel flashes red for 3 seconds: "DOWNFORCE LOSS", then "FRONT" or "REAR" ;
-  - after that, a flashing red band stays at the bottom of the panel, and the front or the rear wing of the outline flashes red and white ;
+  - after that, a red band stays at the bottom of the panel, and the front or the rear wing of the outline turns red. They flash for at most 15 seconds after the hit, then stay red, without flashing, until the car is repaired (version 0.11) ;
   - everything stays on until the car is repaired.
 - **Speed.** You must be above 130 km/h, because at low speed downforce is too small to measure. After a hit at a hairpin or a spin, the warning comes once you are fast again, on the next straight.
 - **Watching.** The overlay watches downforce for 90 seconds after a hit, and for as long as iRacing reports a repair to do.
 - **Data used.** Ride height (LFrideHeight...) if the car sends it live; otherwise, shock deflection (LFshockDefl...). If the car sends neither, only the impact zone works, and the panel shows "Downforce: no ride height data".
-- **Limits.** This is an estimate, and it can't tell a damaged wing from a lost one. Version 0.10 has only been tested in the demo so far.
+- **Limits.** This is an estimate, and it can't tell a damaged wing from a lost one. Versions 0.10 and 0.11 have only been tested in the demo so far.
 
 ![Downforce loss: the whole panel flashes red](screenshots/downforce_flash.png)
 
@@ -68,7 +68,7 @@ Built and tested mostly with the McLaren 720S GT3 EVO at Spa. It works with any 
 
 ## Install (Windows)
 1. Install **Python 3** from [python.org](https://www.python.org/downloads/). During setup, tick **"Add python.exe to PATH"**.
-2. Download this project: green **Code** button > **Download ZIP**, then unzip it anywhere. The tyre overlay is in the `tire-overlay` folder.
+2. Download this project: green **Code** button > **Download ZIP**, then unzip it anywhere. The Tire/Damage overlay is in the `tire-damage-overlay` folder.
 3. Double-click `installer.bat`. It installs `pyirsdk`, `pyttsx3` (voice) and `pyyaml`.
 
 ## Use
@@ -96,7 +96,7 @@ iRacing must run in **borderless window** mode so the overlay can show on top of
 - `sons`: beeps, voice and volume of each sound.
 - `temperature`: cold and overheating thresholds (60 °C and 105 °C to start with).
 - `incident_devant`: the incident ahead warning (5 seconds by default).
-- `degats` (new in 0.10): `seuil_impact_g` (2.0), `seuil_moyen_g` (3.5), `seuil_fort_g` (6.0), `clignoter_s` (10, or 0 to always flash), `perte_appui` (true), `perte_appui_pct` (30), `vitesse_min_kmh` (130), `attente_s` (1.0), `fenetre_s` (0.6), `surveiller_apres_impact_s` (90), `plein_ecran_s` (3).
+- `degats` (new in 0.10): `seuil_impact_g` (2.0), `seuil_moyen_g` (3.5), `seuil_fort_g` (6.0), `clignoter_s` (15, the maximum: how long the damage flashes; 0 = 15), `perte_appui` (true), `perte_appui_pct` (30), `vitesse_min_kmh` (130), `attente_s` (1.0), `fenetre_s` (0.6), `surveiller_apres_impact_s` (90), `plein_ecran_s` (3).
 
 If a section is missing from your `config.json`, the default values are used.
 
