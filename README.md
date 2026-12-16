@@ -11,6 +11,9 @@ This repository also has a free **tyre and damage overlay** in the [`tire-damage
 
 ![Tire/Damage Overlay: impact zone and downforce loss](tire-damage-overlay/screenshots/damage.png)
 
+## Also here: PapaBinZ Tire/Damage Overlay for Le Mans Ultimate
+The [`lmu-tire-damage-overlay`](lmu-tire-damage-overlay) folder has the same tyre and damage panel for **Le Mans Ultimate**. LMU publishes tyre wear, temperatures, dents and front / rear downforce live in its official shared memory, so this version shows the real values instead of estimates. It also shows a torn-off rear wing and punctures. See the [LMU Tire/Damage Overlay README](lmu-tire-damage-overlay/README.md), or download it from the [LMU Tire/Damage release](https://github.com/PapaBinz/papabinz-fuel-overlay/releases/tag/lmu-tire-v0.1). Tested in demo mode only so far.
+
 ## iRacing-legal
 - It only reads the public telemetry from the **official iRacing SDK** (through [pyirsdk](https://github.com/kutu/pyirsdk)). It never reads hidden memory.
 - The only things it sends are the official pit commands (add X litres, uncheck fuel), the same ones RaceLab or Crew Chief use. iRacing only accepts them while you are in the car.
