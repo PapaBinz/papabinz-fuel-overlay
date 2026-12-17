@@ -1,8 +1,12 @@
 # PapaBinZ Tire/Damage Overlay for iRacing
 
-**New in 0.12:** the top bar shows the full name "PapaBinZ Tire/Damage **iRacing**", so it is not mixed up with the [Le Mans Ultimate version](../lmu-tire-damage-overlay). In demo mode it shows "DEMO · PapaBinZ Tire/Damage iRacing", and in compact view "iRacing". If there is not enough room next to the name, the track temperature is hidden. Nothing else changes: keep your calibration files and unzip the new version over the old folder.
+> **Unofficial tool.** This is a free, personal, community project. It is not affiliated with, endorsed by or sponsored by iRacing.com Motorsport Simulations, LLC. iRacing is a trademark of iRacing.com Motorsport Simulations, LLC. The name is only used to say which simulator the tool works with. No iRacing logo is used.
 
-![Top bar in 0.12: demo and live, detailed and compact](screenshots/top_bar.png)
+**New in 0.13:** the top bar now says "PapaBinZ Tire/Damage **for iRacing**", and "for iRacing" in compact view (the orange bar shows demo mode). The right-click menu shows a grey line: "Unofficial tool, not affiliated with iRacing". Nothing else changes: keep your calibration files and unzip the new version over the old folder.
+
+![Top bar in 0.13: live and demo, detailed and compact](screenshots/top_bar.png)
+
+**0.12:** the top bar shows the full name "PapaBinZ Tire/Damage **iRacing**", so it is not mixed up with the [Le Mans Ultimate version](../lmu-tire-damage-overlay). In demo mode it shows "DEMO · PapaBinZ Tire/Damage iRacing", and in compact view "iRacing". If there is not enough room next to the name, the track temperature is hidden. Nothing else changes: keep your calibration files and unzip the new version over the old folder.
 
 A free tyre overlay for iRacing, written in Python. It **estimates** the wear and temperature of each tyre live, lap after lap, and shows them on a top view of the car. Since version 0.10, it also shows an **estimated impact zone** after a hit, and a red **downforce loss** warning about 2 seconds after the hit. Since version 0.11, the damage flashes for 15 seconds at most, then stays lit, without flashing, until the car is repaired.
 

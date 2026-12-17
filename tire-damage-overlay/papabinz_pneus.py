@@ -2,6 +2,9 @@
 """
 PapaBinZ Tire/Damage Overlay - Usure et temperature des pneus estimees en temps reel (iRacing)
 =================================================================================
+Unofficial tool, not affiliated with iRacing.com Motorsport Simulations, LLC. iRacing is a trademark
+of iRacing.com Motorsport Simulations, LLC; the name is only used to say which simulator the tool works with.
+Version 0.13 (top bar: "for iRacing", non-affiliation notice in the right-click menu)
 Version 0.12 (top bar: full name "PapaBinZ Tire/Damage iRacing", so it is not mixed up with the LMU version)
 Version 0.11 (damage: flashes 15 s at most, then a steady warning until repaired)
 Version 0.10 (estimated impact zone and front / rear downforce loss warning)
@@ -514,6 +517,7 @@ class Overlay:
         self.menu.add_command(label="Clear the calibration (car + track)",
                               command=self._effacer_calib)
         self.menu.add_separator()
+        self.menu.add_command(label="Unofficial tool, not affiliated with iRacing (iRacing is a trademark of iRacing.com Motorsport Simulations, LLC)", state="disabled")   # version 0.13
         self.menu.add_command(label="Quit", command=self.quitter)
         self._redimensionner()
 
@@ -1261,12 +1265,12 @@ class Overlay:
         if self.demo:
             c.create_rectangle(0, 0, self.W, h * s, fill="#ff8c1a", outline="")
             if compact:
-                c.create_text(10 * s, h / 2 * s, anchor="w", text="DEMO · iRacing",
+                c.create_text(10 * s, h / 2 * s, anchor="w", text="for iRacing",   # version 0.13: the orange bar shows demo mode
                               fill="#111", font=f(10))
             else:
                 t = c.create_text(10 * s, h / 2 * s, anchor="w", text="DEMO · PapaBinZ Tire/Damage",
                                   fill="#111", font=f(9))
-                t = c.create_text(c.bbox(t)[2] + 4 * s, h / 2 * s, anchor="w", text="iRacing",
+                t = c.create_text(c.bbox(t)[2] + 4 * s, h / 2 * s, anchor="w", text="for iRacing",
                                   fill="#ffffff", font=f(10))
                 fin_titre = c.bbox(t)[2]
         else:
@@ -1279,7 +1283,7 @@ class Overlay:
                 t = c.create_text(x, h / 2 * s, anchor="w", text="PapaBinZ Tire/Damage",
                                   fill="#5fd4e6" if connecte else self.GRIS, font=f(9))
                 x = c.bbox(t)[2] + 4 * s
-            t = c.create_text(x, h / 2 * s, anchor="w", text="iRacing",
+            t = c.create_text(x, h / 2 * s, anchor="w", text="for iRacing",
                               fill=self.TEXTE, font=f(10))
             fin_titre = c.bbox(t)[2]
         # boutons cliquables : [ - ] [ + ] [ SON / MUET ]

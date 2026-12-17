@@ -1,5 +1,9 @@
 # -*- coding: utf-8 -*-
 """
+Outil non officiel, non affilie a iRacing.com Motorsport Simulations, LLC. iRacing est une marque
+d'iRacing.com Motorsport Simulations, LLC ; le nom sert seulement a dire avec quel simulateur l'outil fonctionne.
+Version 0.9.21 : « pour iRacing » dans la barre du haut, notice de non-affiliation dans le menu.
+
 PapaBinZ Fuel Overlay - Carburant en temps reel et reglage automatique de la boite noire (iRacing)
 ==================================================================================================
 Version 0.3 (ouverture automatique avec iRacing, memoire de consommation corrigee, course fictive qui repart seule en essai, bouton MANUEL jaune,
@@ -36,7 +40,8 @@ from incident_devant import DetecteurIncident, DEFAUT_INCIDENT
 from stream_deck import RaccourcisStreamDeck, TOUCHES_DEFAUT, PLAN as PLAN_DECK, ACTIONS as ACTIONS_DECK
 from pneus_deck import CommandesPneus
 
-VERSION = "0.9.18"
+VERSION = "0.9.21"
+NOTICE = "Outil non officiel, non affilié à iRacing (iRacing est une marque d'iRacing.com Motorsport Simulations, LLC)"
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 F_CONFIG = os.path.join(DOSSIER, "config.json")
 F_MEMOIRE = os.path.join(DOSSIER, "consommations.json")
@@ -53,12 +58,16 @@ CAUTION = 0x4000 | 0x8000  # irsdk_Flags : drapeau jaune de toute la piste (voit
 CONFIG_DEFAUT = {
     "affichage": {"x": 200, "y": 200, "echelle": 1.0, "opacite": 0.9, "mode": "detaille"},
     "reglages": {"marge_tours": 1.0, "seuil_alerte_tours": 2, "auto": True},
-    "calcul": {"tours_moyenne": 5, "mode_prudent": False, "ecart_tour_lent_pct": 10},
+    "calcul": {"tours_moyenne": 5, "mode_prudent": False, "ecart_tour_lent_pct": 10,
+               # version 0.9.19 : course au temps, le damier suit le leader
+               "fin_au_leader": True, "tour_de_plus_auto": True, "tour_de_plus_seuil_s": 10},
     "envoi": {"ecart_min_litres": 0.5, "decocher_si_suffisant": True, "essai_litres": 10,
               "suivre_boite_noire": True},     # version 0.9.16 : garder ce que le pilote change ailleurs (Stream Deck)
     "stream_deck": {"actif": True, "touches": dict(TOUCHES_DEFAUT)},   # "plan" ajoute au demarrage     # version 0.9.15
     "pneus": {"unite_pression": "kpa", "kpa_par_dixieme": 1.0},     # version 0.9.17 : touches -0.1 ... +0.3
     "sortie_puits": dict(DEFAUT_SORTIE),
+    # version 0.9.20 : fenetre separee pour la sortie des puits et le trafic
+    "affichage_trafic": {"x": 620, "y": 200, "echelle": 1.0, "opacite": 0.9, "mode": "detaille", "visible": True},
     "incident_devant": dict(DEFAUT_INCIDENT),
 }
 
@@ -211,6 +220,7 @@ class SourceIRacing:
 
 class SourceDemo:
     """Course simulee de 40 minutes (acceleree x8), McLaren 720S GT3 EVO a Spa.
+    Version 0.9.19 : un leader plus rapide (#23) decide du damier, comme dans iRacing.
     Les valeurs sont inventees pour la demo : reservoir de 100 L, environ 3,55 L par tour,
     2 tours sous voiture de securite, un arret au puits. La boite noire est simulee :
     rien n'est envoye a iRacing."""
@@ -250,6 +260,13 @@ class SourceDemo:
         for v in self.ia:          # les voitures au-dela de 60 % du tour partent derriere nous
             if v[0] > 0.6:
                 v[2] = -1
+        # version 0.9.19 : un leader plus rapide (voiture #23), parti devant nous a 20 % du tour.
+        # Le damier tombe quand LUI passe la ligne apres la fin du chrono, comme dans iRacing.
+        self.LEADER = 1
+        self.ia[self.LEADER][:] = [float(os.environ.get("PAPABINZ_LEADER_PCT", "0.20")),
+                                   float(os.environ.get("PAPABINZ_LEADER_TOUR", "134.0")), 0]
+        self.leader_fini = False
+        self.meilleurs = [-1.0] * (len(self.ia) + 1)
         # version 0.9.8 : une voiture part en tete-a-queue devant nous au 2e tour et reste arretee
         self.incident_idx = None
         self.incident_fin = None
@@ -280,6 +297,9 @@ class SourceDemo:
             if v[0] >= 1.0:
                 v[0] -= 1.0
                 v[2] += 1
+                self.meilleurs[i + 1] = v[1]
+                if i == self.LEADER and self.session >= self.DUREE and not self.leader_fini:
+                    self.leader_fini = True          # damier : le leader passe la ligne apres 0
         if self.fin_damier is not None:
             if maint > self.fin_damier:
                 self._nouvelle_course()
@@ -312,7 +332,7 @@ class SourceDemo:
             if self.arret_fini:
                 self.tour_de_puits = False
                 self.arret_fini = False
-            if self.session >= self.DUREE:
+            if self.leader_fini:                # notre passage apres le damier du leader
                 self.damier = True
                 self.fin_damier = maint + 12.0
             self._tirer_tour()
@@ -332,7 +352,7 @@ class SourceDemo:
             "SessionFlags": CAUTION if self.jaune else 0,
             "SessionTimeRemain": max(self.DUREE - self.session, 0.0),
             "SessionLapsRemainEx": FIN_ILLIMITEE, "SessionNum": 0,
-            "SessionState": 5 if self.damier else 4,
+            "SessionState": 5 if (self.damier or self.leader_fini) else 4,
             "PitSvFuel": self.pitsv_fuel, "PitSvFlags": self.pitsv_flags,
             "PitSvLFP": self.pressions["lf"], "PitSvRFP": self.pressions["rf"],
             "PitSvLRP": self.pressions["lr"], "PitSvRRP": self.pressions["rr"], "PitSvTireCompound": self.gomme,
@@ -344,6 +364,7 @@ class SourceDemo:
                                                              for i in range(len(self.ia))],
             "CarIdxClass": [1] * (len(self.ia) + 1),
             "CarIdxLastLapTime": [self.TEMPS_TOUR] + [a[1] for a in self.ia],
+            "CarIdxBestLapTime": self.meilleurs,
             "CarIdxLapCompleted": [self.tours + 1] + [a[2] + 1 for a in self.ia],
             "CarIdxClassPosition": self._classement(),
         }
@@ -418,7 +439,8 @@ class Overlay:
     GRIS = "#8b949e"
     CYAN = "#5fd4e6"
     JAUNE = "#f1c40f"
-    TAILLES = {"detaille": (380, 472), "compact": (250, 258), "banderole": (1560, 124)}
+    TAILLES = {"detaille": (380, 380), "compact": (250, 222), "banderole": (1050, 124)}   # version 0.9.20
+    NOM_LONG, NOM_COMPACT, DEMO_COMPACT = "PapaBinZ Fuel", None, "DÉMO · pour iRacing"
 
     def __init__(self, demo=False, auto=False):
         self.cfg = completer(charger_json(F_CONFIG, {}) or {}, json.loads(json.dumps(CONFIG_DEFAUT)))
@@ -471,6 +493,7 @@ class Overlay:
         self.clignote = False
         self.boutons = []
         self._construire_fenetre()
+        self.trafic = FenetreTrafic(self)          # version 0.9.20 : sortie des puits dans sa propre fenetre
         self.visib = Visibilite(self.root, auto and not demo)
         self.cache_manuel = False          # version 0.9.15 : touche CACHER / MONTRER du Stream Deck
         sd = self.cfg["stream_deck"]
@@ -545,32 +568,30 @@ class Overlay:
         self.menu.add_command(label="Effacer la mémoire de consommation (voiture + piste)",
                               command=self._effacer_memoire)
         self.menu.add_separator()
-        self.menu.add_command(label="Effacer l'arrêt mesuré (voiture + piste)...", command=self._effacer_arret)
-        regle = tk.Menu(self.menu, tearoff=0)
-        for nom, v in (("Repérer seul (conseillé)", "auto"),
-                       ("Pneus après le plein (règles iRacing par défaut)", "apres"),
-                       ("Pneus et plein en même temps (IMSA, NEC, DTM)", "ensemble")):
-            regle.add_command(label=nom, command=lambda v=v: self._regle_pneus(v))
-        self.menu.add_cascade(label="Pneus au prochain arrêt", menu=regle)
-        self.menu.add_command(label="Sortie des puits : votre classe / toutes les classes",
-                              command=self._basculer_classe)
+        self.menu.add_command(label="Fenêtre Pit Exit (sortie des puits) : montrer / cacher",
+                              command=lambda: self.trafic.basculer_visible())
         self.menu.add_separator()
         self.menu.add_command(label="Stream Deck : liste des touches", command=self._liste_touches)
         self.menu.add_separator()
+        self.menu.add_command(label=NOTICE, state="disabled")       # version 0.9.21
         self.menu.add_command(label="Quitter", command=self.quitter)
         self._redimensionner()
 
     LARGEUR_MIN, LARGEUR_MAX = 1.0, 2.5   # largeur en plus du dessin ; jamais plus etroit que le texte
     HAUTEUR_MIN, HAUTEUR_MAX = 1.0, 3.0   # version 0.9.6 : hauteur etiree, le texte garde sa taille
 
+    def _aff(self):
+        """Section de config.json de cette fenetre (version 0.9.20 : chaque fenetre a la sienne)."""
+        return self.cfg["affichage"]
+
     def _largeur(self):
         """Facteur de largeur du mode actuel (1,0 = largeur juste pour le texte)."""
-        v = self.cfg["affichage"].get("largeur", {}).get(self.mode, 1.0)
+        v = self._aff().get("largeur", {}).get(self.mode, 1.0)
         return min(max(float(v), self.LARGEUR_MIN), self.LARGEUR_MAX)
 
     def _hauteur_fy(self):
         """Facteur de hauteur du mode actuel (1,0 = hauteur juste pour le texte)."""
-        v = self.cfg["affichage"].get("hauteur", {}).get(self.mode, 1.0)
+        v = self._aff().get("hauteur", {}).get(self.mode, 1.0)
         return min(max(float(v), self.HAUTEUR_MIN), self.HAUTEUR_MAX)
 
     def _redimensionner(self):
@@ -586,7 +607,7 @@ class Overlay:
 
     def _regler_hauteur(self, fy, message=True):
         fy = round(min(max(fy, self.HAUTEUR_MIN), self.HAUTEUR_MAX), 3)
-        self.cfg["affichage"].setdefault("hauteur", {})[self.mode] = fy
+        self._aff().setdefault("hauteur", {})[self.mode] = fy
         self._redimensionner()
         if message:
             if fy <= self.HAUTEUR_MIN:
@@ -596,7 +617,7 @@ class Overlay:
 
     def _regler_largeur(self, fx, message=True):
         fx = round(min(max(fx, self.LARGEUR_MIN), self.LARGEUR_MAX), 3)
-        self.cfg["affichage"].setdefault("largeur", {})[self.mode] = fx
+        self._aff().setdefault("largeur", {})[self.mode] = fx
         self._redimensionner()
         if message:
             if fx <= self.LARGEUR_MIN:
@@ -690,6 +711,7 @@ class Overlay:
                 self.root.overrideredirect(True)
                 self.root.attributes("-topmost", True)
                 self.root.lift()
+            self.trafic.visibilite()           # la fenetre Pit Exit suit la touche
 
     def _pompe(self):
         """Touche POMPE (jaune) : Begin Fueling coche / decoche, en gardant la quantite de l'overlay."""
@@ -763,9 +785,9 @@ class Overlay:
             x0, y0, wr0, hr0 = self._coin
             larg, haut = wr0 + e.x_root - x0, hr0 + e.y_root - y0
             if abs(larg - self.WR) >= 2 or abs(haut - self.HR) >= 2:
-                self.cfg["affichage"].setdefault("largeur", {})[self.mode] = round(
+                self._aff().setdefault("largeur", {})[self.mode] = round(
                     min(max(larg / self.W, self.LARGEUR_MIN), self.LARGEUR_MAX), 3)
-                self.cfg["affichage"].setdefault("hauteur", {})[self.mode] = round(
+                self._aff().setdefault("hauteur", {})[self.mode] = round(
                     min(max(haut / self.H, self.HAUTEUR_MIN), self.HAUTEUR_MAX), 3)
                 self._redimensionner()
                 self._dessiner()
@@ -1150,6 +1172,7 @@ class Overlay:
     def quitter(self):
         if self.deck:
             self.deck.arreter()
+        self.trafic._sauver()
         self._sauver()
         if self.cle:
             sauver_json(F_MEMOIRE, self.memoires)
@@ -1178,6 +1201,7 @@ class Overlay:
             print("Erreur :", e)
             self._diag(f"ERREUR {e!r}")
         self.visib.mettre_a_jour(self.connecte)
+        self.trafic.visibilite()
         if self.visib.cache:                       # iRacing pas lance : on attend sans dessiner
             self.root.after(500, self._boucle)
             return
@@ -1185,6 +1209,12 @@ class Overlay:
             self._dessiner()
         except Exception as e:
             print("Erreur affichage :", e)
+        try:
+            if self.trafic.montree:
+                self.trafic._dessiner()
+        except Exception as e:
+            print("Erreur affichage Pit Exit :", e)
+            self._diag(f"ERREUR affichage Pit Exit {e!r}")
         self.root.after(50, self._boucle)
 
     # ------------------------------------------------------------ logique
@@ -1363,13 +1393,64 @@ class Overlay:
             self._diag(f"Course fictive terminee : nouvelle course fictive de {n} tours")
             self._message(f"Nouvelle course fictive de {n} tours", 6.0)
 
+    def _leader(self, temps):
+        """Version 0.9.19 : le leader au general (la voiture la plus avancee en tours + portion
+        du tour), lu dans la telemetrie publique du SDK : CarIdxLapCompleted, CarIdxLapDistPct,
+        CarIdxLastLapTime, CarIdxBestLapTime. Retourne dict(idx, pct, temps, moi) ou None."""
+        src = self.src
+        lcs, pcts = src.get("CarIdxLapCompleted"), src.get("CarIdxLapDistPct")
+        if not lcs or not pcts:
+            return None
+        derniers = src.get("CarIdxLastLapTime") or []
+        meilleurs = src.get("CarIdxBestLapTime") or []
+        pace = src.pace_cars()
+        moi = src.get("PlayerCarIdx")
+        meilleur, idx = None, None
+        for i, (n, p) in enumerate(zip(lcs, pcts)):
+            if i in pace or p is None or p < 0 or n is None or n < 0:
+                continue
+            prog = n + p
+            if meilleur is None or prog > meilleur:
+                meilleur, idx = prog, i
+        if idx is None:
+            return None
+        t = derniers[idx] if idx < len(derniers) else None
+        best = meilleurs[idx] if idx < len(meilleurs) else None
+        if best and best > 0 and (not t or t <= 0 or t > best * 1.10):
+            t = best * 1.01           # tour du leader au puits ou sous drapeau jaune : on prend son rythme normal
+        if not t or t <= 0:
+            t = temps
+        if idx == moi:
+            t = temps                 # c'est nous : notre propre moyenne
+        return {"idx": idx, "pct": pcts[idx], "temps": t, "moi": idx == moi}
+
     def _calculer(self, fuel, lc, pct):
         info = self._infos_session(lc)
         conso = self.modele.conso_moyenne()
         temps = self.modele.temps_moyen() or self.src.get("LapLastLapTime")
         if temps is not None and temps <= 0:
             temps = None
-        distance, genre = distance_restante(info, lc, pct, temps)
+        details = {}
+        if self._seance_course() and info.get("temps_restant") is not None and temps:
+            c = self.cfg["calcul"]
+            if c.get("fin_au_leader", True):
+                info["leader"] = self._leader(temps)
+            info["tour_de_plus_auto"] = bool(c.get("tour_de_plus_auto", True))
+            info["seuil_tour_de_plus_s"] = float(c.get("tour_de_plus_seuil_s", 10))
+        distance, genre = distance_restante(info, lc, pct, temps, details)
+        proche = bool(details.get("proche")) and genre == "temps"
+        if proche != self.calc.get("tour_de_plus", False):
+            if proche:
+                ld = info.get("leader") or {}
+                num = self.src.numeros().get(ld.get("idx"), "?")
+                self._diag(f"Tour de plus possible : leader #{num}, damier dans {details['t_damier_s']:.0f} s "
+                           f"(leader {details['ecart_leader_s']:.1f} s apres 0, nous "
+                           + ("--" if details.get("ecart_moi_s") is None else f"{details['ecart_moi_s']:.1f} s")
+                           + " apres lui) ; tour ajoute=" + str(bool(details.get("tour_ajoute"))))
+            else:
+                self._diag("Tour de plus possible : alerte eteinte")
+        self.calc["tour_de_plus"] = proche
+        self.calc["leader_info"] = details
         if self.src.get("SessionState") == 5:          # damier
             distance, genre = 0.0, "damier"
         plan = plan_arret(fuel, conso, distance, self.marge, self.src.capacite())
@@ -1403,6 +1484,11 @@ class Overlay:
         if propre:
             sauver_json(F_MEMOIRE, self.memoires)
         self._calculer(self.src.get("FuelLevel"), lc, self.src.get("LapDistPct") or 0.0)
+        li = self.calc.get("leader_info") or {}
+        if self.calc.get("genre") == "temps" and li:
+            self._diag(f"Fin au leader : chrono {max(self.src.get('SessionTimeRemain') or 0, 0):.0f} s, "
+                       f"damier du leader dans {li['t_damier_s']:.0f} s, distance {self.calc['distance']:.2f} tours"
+                       + (" (tour de plus ajoute)" if li.get("tour_ajoute") else ""))
         envoi = self._envoyer("ligne")
         c = self.calc
         self._journal([datetime.now().strftime("%Y-%m-%d %H:%M:%S"), self.cle, lc, f"{fuel:.2f}",
@@ -1667,22 +1753,23 @@ class Overlay:
         if self.demo:
             c.create_rectangle(0, 0, self.W, h * s, fill="#ff8c1a", outline="")
             if compact:
-                c.create_text(10 * s, h / 2 * s, anchor="w", text="DÉMO · iRacing", fill="#111", font=f(10))
+                c.create_text(10 * s, h / 2 * s, anchor="w", text=self.DEMO_COMPACT, fill="#111", font=f(10))
             else:
-                t = c.create_text(10 * s, h / 2 * s, anchor="w", text="DÉMO · PapaBinZ Fuel",
+                t = c.create_text(10 * s, h / 2 * s, anchor="w", text="DÉMO · " + self.NOM_LONG,
                                   fill="#111", font=f(9))
-                c.create_text(c.bbox(t)[2] + 4 * s, h / 2 * s, anchor="w", text="iRacing",
+                c.create_text(c.bbox(t)[2] + 4 * s, h / 2 * s, anchor="w", text="pour iRacing",
                               fill="#ffffff", font=f(10))
         else:
             c.create_rectangle(0, 0, self.W, h * s, fill=self.PANNEAU, outline="")
             c.create_oval(10 * s, (h / 2 - 4.5) * s, 19 * s, (h / 2 + 4.5) * s,
                           fill="#2ecc71" if self.connecte else "#ff3b3b", outline="")
             x = 25 * s
-            if not compact:
-                t = c.create_text(x, h / 2 * s, anchor="w", text="PapaBinZ Fuel",
+            nom = self.NOM_COMPACT if compact else self.NOM_LONG
+            if nom:
+                t = c.create_text(x, h / 2 * s, anchor="w", text=nom,
                                   fill=self.CYAN if self.connecte else self.GRIS, font=f(9))
                 x = c.bbox(t)[2] + 4 * s
-            c.create_text(x, h / 2 * s, anchor="w", text="iRacing", fill=self.TEXTE, font=f(10))
+            c.create_text(x, h / 2 * s, anchor="w", text="pour iRacing", fill=self.TEXTE, font=f(10))   # version 0.9.21
         x = (self.W / s) - 6
         bh = h - 8
         for txt, bw, action, actif in (("+", 22, lambda: self._zoom(0.05), False),
@@ -1780,6 +1867,8 @@ class Overlay:
             return "Un autre outil modifie le carburant"
         if self.calc.get("type") and not self._seance_course():
             return "Essai : votre quantité"
+        if self.calc.get("tour_de_plus") and self.calc.get("genre") == "temps":
+            return "TOUR DE PLUS POSSIBLE"          # version 0.9.19, sans son
         return ""
 
     def _plein_ecran_pit(self):
@@ -1800,18 +1889,15 @@ class Overlay:
                 return False
             self._dessiner_incident(al)
             return True
-        depart = self._signal_depart_visible()
-        rouge = not depart and self.alerte_pit and self.connecte and int(time.time()) % 2 == 0
-        alpha = 1.0 if (rouge or depart) else self.alpha
+        # version 0.9.20 : le signal GO / RISQUE / ATTENTION est dans la fenetre Pit Exit
+        rouge = self.alerte_pit and self.connecte and int(time.time()) % 2 == 0
+        alpha = 1.0 if rouge else self.alpha
         if getattr(self, "_alpha_actuel", None) != alpha:
             self._alpha_actuel = alpha
             try:
                 self.root.attributes("-alpha", alpha)
             except tk.TclError:
                 pass
-        if depart:
-            self._dessiner_depart()
-            return True
         if not rouge:
             return False
         c = self.canvas
@@ -1924,10 +2010,7 @@ class Overlay:
         if self.niveau >= 2:
             if self.clignote:
                 c.create_rectangle(1, 1, self.W - 2, self.H - 2, outline="#ff3b3b", width=max(2, int(4 * s)))
-        else:
-            coul = self._couleur_contour()
-            if coul:      # contour fixe : est-ce un bon moment pour passer au puits ?
-                c.create_rectangle(1, 1, self.W - 2, self.H - 2, outline=coul, width=max(2, int(4 * s)))
+        # version 0.9.20 : le contour vert / orange (bon moment pour passer au puits ?) est dans Pit Exit
         self._entete(compact)
         if not self.connecte or not self.modele:
             c.create_text(self.W / 2, self.H / 2, text="En attente d'iRacing...",
@@ -2058,16 +2141,10 @@ class Overlay:
         self._bouton(W - 92, y1, W - 12, y2, "AUTO" if self.auto else "MANUEL", self._basculer_auto,
                      fond="#1f7a46" if self.auto else self.JAUNE,
                      coul="#ffffff" if self.auto else "#111111", taille=10)
-        # ligne 5 : sortie des puits (air libre ?) et temps d'arret entre par le pilote
+        # ligne 5 : fenetre d'arret (version 0.9.20 : la sortie des puits est dans la fenetre Pit Exit)
         c.create_line(10 * s, 310 * s, self.W - 10 * s, 310 * s, fill=self.TRAIT)
-        g, dr, fond, coul = self._texte_sortie()
-        self._rrect(10 * s, 316 * s, self.W - 10 * s, 340 * s, 5 * s, fill=fond, outline="")
-        c.create_text(18 * s, 328 * s, anchor="w", text=g, fill=coul, font=f(10))
-        if dr:
-            c.create_text((W - 18) * s, 328 * s, anchor="e", text=dr, fill=coul, font=f(8, False))
-        # fenetre d'arret et competiteurs
         ouv, avant = self._fenetre()
-        c.create_text(14 * s, 352 * s, anchor="w", text="Fenêtre d'arrêt", fill=self.GRIS, font=f(9))
+        c.create_text(14 * s, 328 * s, anchor="w", text="Fenêtre d'arrêt", fill=self.GRIS, font=f(9))
         if ouv is True:
             ft, fc = "ouverte · un arrêt suffit pour finir", "#2ecc71"
         elif ouv is False:
@@ -2076,13 +2153,8 @@ class Overlay:
             ft, fc = "aucun arrêt nécessaire", self.GRIS
         else:
             ft, fc = "--", self.GRIS
-        c.create_text((W - 14) * s, 352 * s, anchor="e", text=ft, fill=fc, font=f(9))
-        self._lignes_rivaux(372, f)
-        y1, y2 = 404, 428
-        c.create_text(14 * s, 416 * s, anchor="w", text="Arrêt", fill=self.GRIS, font=f(9))
-        m = self.sortie.m if self.sortie else {}
-        self._dessiner_case_arret(56, y1, 112, y2, 120, 416, f)
-        c.create_text(14 * s, 440 * s, anchor="w",
+        c.create_text((W - 14) * s, 328 * s, anchor="e", text=ft, fill=fc, font=f(9))
+        c.create_text(14 * s, 348 * s, anchor="w",
                       text=f"Marge en tours · alerte en tours · {self.voiture} · {self.piste}"[:62],
                       fill="#5c6670", font=f(8, False))
         self._decaler(marque, 20)
@@ -2134,7 +2206,7 @@ class Overlay:
         d = self.calc
         sep = lambda x: c.create_line(x * s, 36 * s, x * s, 118 * s, fill=self.TRAIT)
         if self.connecte:
-            c.create_text(270 * s, 15 * s, anchor="w", text=f"{self.voiture} · {self.piste}"[:70],
+            c.create_text(290 * s, 15 * s, anchor="w", text=f"{self.voiture} · {self.piste}"[:70],
                           fill="#5c6670" if not self.demo else "#111", font=f(8, False))
         # 1) carburant a bord, tours et temps restants, barre
         c.create_text(14 * s, 44 * s, anchor="w", text="À BORD", fill=self.GRIS, font=f(9))
@@ -2170,6 +2242,7 @@ class Overlay:
             if time.time() < fin:
                 av = msg
             if av:
+                av = av.replace(" (simulé)", "")          # version 0.9.20 : texte entier dans la case
                 c.create_text(444 * s, 110 * s, anchor="w", text=av[:30],
                               fill="#ff8c1a" if not av.startswith("Essai") else self.GRIS, font=f(8))
         sep(620)
@@ -2188,31 +2261,20 @@ class Overlay:
                      fond="#1f7a46" if self.auto else self.JAUNE,
                      coul="#ffffff" if self.auto else "#111111", taille=10)
         sep(768)
-        # 4) sortie des puits, fenetre d'arret, temps d'arret
-        g, dr, fond, coul = self._texte_sortie()
-        self._rrect(780 * s, 38 * s, 1138 * s, 62 * s, 5 * s, fill=fond, outline="")
-        c.create_text(788 * s, 50 * s, anchor="w", text=g, fill=coul, font=f(10))
-        if dr:
-            c.create_text(1130 * s, 50 * s, anchor="e", text=dr, fill=coul, font=f(8, False))
+        # 4) fenetre d'arret (version 0.9.20 : sortie des puits et competiteurs dans la fenetre Pit Exit)
         ouv, avant = self._fenetre()
         if ouv is True:
-            ft, fc = "ouverte · un arrêt suffit pour finir", "#2ecc71"
+            gt, pt, fc = "ouverte", "un arrêt suffit pour finir", "#2ecc71"
         elif ouv is False:
-            ft, fc = f"dans {fmt(avant)} tour{'s' if avant >= 2 else ''} · trop tôt", self.TEXTE
+            gt, pt, fc = f"dans {fmt(avant)} tour{'s' if avant >= 2 else ''}", "trop tôt pour un seul arrêt", self.TEXTE
         elif d.get("suffisant"):
-            ft, fc = "aucun arrêt nécessaire", self.GRIS
+            gt, pt, fc = "aucun arrêt", "carburant suffisant", self.GRIS
         else:
-            ft, fc = "--", self.GRIS
-        c.create_text(782 * s, 78 * s, anchor="w", text="Fenêtre d'arrêt", fill=self.GRIS, font=f(9))
-        c.create_text(1136 * s, 78 * s, anchor="e", text=ft, fill=fc, font=f(9))
-        m = self.sortie.m if self.sortie else {}
-        c.create_text(782 * s, 103 * s, anchor="w", text="Arrêt", fill=self.GRIS, font=f(9))
-        self._dessiner_case_arret(822, 92, 878, 114, 886, 103, f)
-        sep(1150)
-        # 5) competiteurs
-        c.create_text(1162 * s, 44 * s, anchor="w", text="COMPÉTITEURS À VOTRE SORTIE DES PUITS",
-                      fill=self.GRIS, font=f(9))
-        self._lignes_rivaux(70, f, x1=1162, x2=1546, pas=28, tl=13, tt=11)
+            gt, pt, fc = "--", "", self.GRIS
+        c.create_text(782 * s, 44 * s, anchor="w", text="FENÊTRE D'ARRÊT", fill=self.GRIS, font=f(9))
+        c.create_text(782 * s, 74 * s, anchor="w", text=gt, fill=fc, font=f(18))
+        if pt:
+            c.create_text(782 * s, 100 * s, anchor="w", text=pt, fill=self.GRIS, font=f(9, False))
 
     def _dessiner_compact(self):
         c, s = self.canvas, self.echelle
@@ -2251,13 +2313,313 @@ class Overlay:
         if time.time() < fin:
             av = msg
         if av:
+            av = av.replace(" (simulé)", "")          # version 0.9.20 : texte entier
             c.create_text(12 * s, 190 * s, anchor="w", text=av[:24], fill="#ff8c1a", font=f(7))
-        g, dr, fond, coul = self._texte_sortie(court=True)
-        self._rrect(8 * s, 210 * s, self.W - 8 * s, 232 * s, 5 * s, fill=fond, outline="")
-        c.create_text(14 * s, 221 * s, anchor="w", text=g[:24], fill=coul, font=f(9))
-        if dr:
-            c.create_text((W - 14) * s, 221 * s, anchor="e", text=dr, fill=coul, font=f(9))
         self._decaler(marque, 14)
+
+
+# ======================================================= fenetre Pit Exit (version 0.9.20)
+class FenetreTrafic:
+    """Deuxieme fenetre, separee du calculateur : sortie des puits et trafic.
+    Bande libre / dans le trafic, signal GO / RISQUE / ATTENTION en plein carre au stand,
+    contour vert ou orange en course, competiteurs devant et derriere, case Arret.
+    Elle a sa propre position, sa taille [-] [+], son menu et ses 3 affichages
+    (config.json : section affichage_trafic). Les donnees viennent du calculateur (meme programme) :
+    tout ce qui n'est pas propre a cette fenetre est lu dans l'overlay carburant."""
+    TAILLES = {"detaille": (380, 188), "compact": (250, 136), "banderole": (800, 124)}
+    NOM_LONG, NOM_COMPACT, DEMO_COMPACT = "PapaBinZ Pit Exit", "Pit Exit", "Pit Exit pour iRacing"   # 0.9.21 : la barre orange indique la démo
+
+    # methodes de fenetre et de dessin reprises du calculateur (elles dessinent dans CETTE fenetre)
+    _largeur = Overlay._largeur
+    _hauteur_fy = Overlay._hauteur_fy
+    _redimensionner = Overlay._redimensionner
+    _regler_hauteur = Overlay._regler_hauteur
+    _regler_largeur = Overlay._regler_largeur
+    _hauteur = Overlay._hauteur
+    _plus_large = Overlay._plus_large
+    _basculer_mode = Overlay._basculer_mode
+    _choisir_mode = Overlay._choisir_mode
+    _opacite = Overlay._opacite
+    _sur_coin = Overlay._sur_coin
+    _debut_glisser = Overlay._debut_glisser
+    _glisser = Overlay._glisser
+    _relacher = Overlay._relacher
+    _curseur = Overlay._curseur
+    _molette = Overlay._molette
+    _zoom = Overlay._zoom
+    _taille = Overlay._taille
+    _menu = Overlay._menu
+    _message = Overlay._message
+    _rrect = Overlay._rrect
+    _bouton = Overlay._bouton
+    _entete = Overlay._entete
+    _dessiner = Overlay._dessiner
+    _dessiner_case_arret = Overlay._dessiner_case_arret
+    _lignes_rivaux = Overlay._lignes_rivaux
+    _dessiner_depart = Overlay._dessiner_depart
+
+    def __init__(self, app):
+        self.app = app
+        a = app.cfg["affichage_trafic"]
+        self.echelle = float(a.get("echelle", 1.0))
+        self.mode = a.get("mode", "detaille") if a.get("mode") in self.TAILLES else "detaille"
+        self.alpha = a.get("opacite", 0.9)
+        self.voulue = bool(a.get("visible", True))
+        self.montree = True
+        self.message = ("", 0.0)
+        self.boutons = []
+        self.fx = self.fy = 1.0
+        self._nb_boutons = 0
+        self._dx = self._dy = 0
+        self._sur_bouton = False
+        self._coin = None
+        self._curseur_actuel = None
+        self._alpha_actuel = None
+        self.root = tk.Toplevel(app.root)
+        self.root.title("PapaBinZ Pit Exit")
+        self.root.overrideredirect(True)
+        self.root.attributes("-topmost", True)
+        try:
+            self.root.attributes("-alpha", self.alpha)
+        except tk.TclError:
+            pass
+        self.root.geometry(f"+{a.get('x', 620)}+{a.get('y', 200)}")
+        self.canvas = tk.Canvas(self.root, bg=app.FOND, highlightthickness=0)
+        self.canvas.pack(fill="both", expand=True)
+        dessiner_texte = self.canvas.create_text
+
+        def create_text_traduit(*args, **kw):
+            if "text" in kw:
+                kw["text"] = traduire(kw["text"], app.langue)
+            return dessiner_texte(*args, **kw)
+        self.canvas.create_text = create_text_traduit
+        self.canvas.bind("<ButtonPress-1>", self._debut_glisser)
+        self.canvas.bind("<B1-Motion>", self._glisser)
+        self.canvas.bind("<ButtonRelease-1>", self._relacher)
+        self.canvas.bind("<Motion>", self._curseur)
+        self.canvas.bind("<Button-3>", self._menu)
+        self.canvas.bind("<MouseWheel>", self._molette)
+        self.canvas.bind("<Button-4>", lambda e: self._zoom(0.1))
+        self.canvas.bind("<Button-5>", lambda e: self._zoom(-0.1))
+        m = self.menu = tk.Menu(self.root, tearoff=0)
+        affichage = tk.Menu(m, tearoff=0)
+        for nom, v in (("Détaillé", "detaille"), ("Compact", "compact"),
+                       ("Banderole (haut de l'écran)", "banderole")):
+            affichage.add_command(label=nom, command=lambda v=v: self._choisir_mode(v))
+        m.add_cascade(label="Affichage", menu=affichage)
+        taille = tk.Menu(m, tearoff=0)
+        for nom, v in (("Très petit (50 %)", 0.5), ("Petit (70 %)", 0.7), ("Moyen (85 %)", 0.85),
+                       ("Normal (100 %)", 1.0), ("Grand (120 %)", 1.2), ("Très grand (150 %)", 1.5)):
+            taille.add_command(label=nom, command=lambda v=v: self._taille(v))
+        m.add_cascade(label="Taille", menu=taille)
+        m.add_command(label="Plus haut", command=lambda: self._hauteur(0.05))
+        m.add_command(label="Moins haut", command=lambda: self._hauteur(-0.05))
+        m.add_command(label="Plus large", command=lambda: self._plus_large(0.05))
+        m.add_command(label="Moins large", command=lambda: self._plus_large(-0.05))
+        m.add_command(label="Plus transparent", command=lambda: self._opacite(-0.08))
+        m.add_command(label="Moins transparent", command=lambda: self._opacite(0.08))
+        m.add_separator()
+        m.add_command(label="Effacer l'arrêt mesuré (voiture + piste)...", command=app._effacer_arret)
+        regle = tk.Menu(m, tearoff=0)
+        for nom, v in (("Repérer seul (conseillé)", "auto"),
+                       ("Pneus après le plein (règles iRacing par défaut)", "apres"),
+                       ("Pneus et plein en même temps (IMSA, NEC, DTM)", "ensemble")):
+            regle.add_command(label=nom, command=lambda v=v: self._commande(app._regle_pneus, v))
+        m.add_cascade(label="Pneus au prochain arrêt", menu=regle)
+        m.add_command(label="Sortie des puits : votre classe / toutes les classes",
+                      command=lambda: self._commande(app._basculer_classe))
+        m.add_separator()
+        m.add_command(label="Cacher cette fenêtre (menu du Fuel pour la remontrer)",
+                      command=self.basculer_visible)
+        m.add_command(label=NOTICE, state="disabled")       # version 0.9.21
+        m.add_command(label="Quitter (les deux fenêtres)", command=app.quitter)
+        self._redimensionner()
+        if not self.voulue:
+            self.root.withdraw()
+            self.montree = False
+
+    def __getattr__(self, nom):
+        # tout le reste (calcul, sortie des puits, couleurs, langue...) vient du calculateur
+        if nom == "app":
+            raise AttributeError(nom)
+        return getattr(self.app, nom)
+
+    def _aff(self):
+        return self.app.cfg["affichage_trafic"]
+
+    def _commande(self, fonction, *args):
+        """Commande du menu qui appartient au calculateur : le message s'affiche ici."""
+        fonction(*args)
+        self.message = self.app.message
+
+    def _sauver(self):
+        a = self._aff()
+        if self.montree:
+            a["x"], a["y"] = self.root.winfo_x(), self.root.winfo_y()
+        a["echelle"], a["mode"], a["opacite"] = round(self.echelle, 2), self.mode, self.alpha
+        a["visible"] = self.voulue
+        sauver_json(F_CONFIG, self.app.cfg)
+
+    # ---------------------------------------------------------------- visibilite
+    def basculer_visible(self):
+        self.voulue = not self.voulue
+        self.visibilite()
+        self._sauver()
+        self.app._message("Pit Exit : fenêtre montrée" if self.voulue else "Pit Exit : fenêtre cachée", 3)
+
+    def visibilite(self):
+        """Montree si on la veut, si le calculateur est visible et pas cache par la touche du Stream Deck."""
+        app = self.app
+        doit = self.voulue and not app.visib.cache and not app.cache_manuel
+        if doit and not self.montree:
+            self.root.deiconify()
+            self.root.overrideredirect(True)
+            self.root.attributes("-topmost", True)
+            self.root.lift()
+            self.montree = True
+        elif not doit and self.montree:
+            if self.voulue:
+                self._sauver()
+            else:
+                a = self._aff()
+                a["x"], a["y"] = self.root.winfo_x(), self.root.winfo_y()
+            self.root.withdraw()
+            self.montree = False
+
+    # ---------------------------------------------------------------- dessin
+    def _mettre_alpha(self, alpha):
+        if self._alpha_actuel != alpha:
+            self._alpha_actuel = alpha
+            try:
+                self.root.attributes("-alpha", alpha)
+            except tk.TclError:
+                pass
+
+    def _dessiner_contenu(self):
+        app = self.app
+        c, s = self.canvas, self.echelle
+        c.delete("all")
+        self.boutons = []
+        compact = self.mode == "compact"
+        # au stand, service termine : plein carre GO / RISQUE / ATTENTION (1 s sur 2)
+        depart = app._signal_depart_visible()
+        self._mettre_alpha(1.0 if depart else self.alpha)
+        if depart:
+            self._dessiner_depart()
+            return
+        coul = app._couleur_contour()
+        if coul:          # contour fixe en course : bon moment pour passer au puits ?
+            c.create_rectangle(1, 1, self.W - 2, self.H - 2, outline=coul, width=max(2, int(4 * s)))
+        self._entete(compact)
+        if not app.connecte or not app.modele:
+            c.create_text(self.W / 2, (self.H + 24 * s) / 2, text="En attente d'iRacing...",
+                          fill=self.GRIS, font=(POLICE, int(11 * s), "bold"))
+            return
+        if not app.src.get("IsOnTrack") and not app.demo:
+            c.create_text(self.W / 2, (self.H + 24 * s) / 2, text="Montez dans la voiture",
+                          fill=self.GRIS, font=(POLICE, int(11 * s), "bold"))
+            return
+        if not app.cfg["sortie_puits"].get("actif", True):
+            c.create_text(self.W / 2, (self.H + 24 * s) / 2, text="Sortie des puits désactivée",
+                          fill=self.GRIS, font=(POLICE, int(10 * s), "bold"))
+            return
+        if compact:
+            self._dessiner_compact()
+        elif self.mode == "banderole":
+            self._dessiner_banderole()
+        else:
+            self._dessiner_detaille()
+
+    def _bande(self, x1, y1, x2, y2, f, court=False, taille=10):
+        c, s = self.canvas, self.echelle
+        g, dr, fond, coul = self.app._texte_sortie(court=court)
+        self._rrect(x1 * s, y1 * s, x2 * s, y2 * s, 5 * s, fill=fond, outline="")
+        ym = (y1 + y2) / 2
+        c.create_text((x1 + 8) * s, ym * s, anchor="w", text=g[:24] if court else g, fill=coul, font=f(taille))
+        if dr:
+            c.create_text((x2 - 8) * s, ym * s, anchor="e", text=dr, fill=coul,
+                          font=f(taille if court else 8, court))
+
+    def _texte_bas(self, defaut):
+        msg, fin = self.message
+        if time.time() < fin:
+            return msg, self.CYAN
+        msg, fin = self.app.message
+        if time.time() < fin and msg.startswith(("Pit Exit", "Sortie des puits", "Pneus", "Arrêt mesuré")):
+            return msg, self.CYAN
+        return defaut, "#5c6670"
+
+    def _dessiner_detaille(self):
+        c, s = self.canvas, self.echelle
+        f = lambda t, gras=True: (POLICE, int(t * s), "bold" if gras else "normal")
+        W = self.W / s
+        self._bande(10, 38, W - 10, 62, f)
+        c.create_text(14 * s, 76 * s, anchor="w", text="COMPÉTITEURS À VOTRE SORTIE DES PUITS",
+                      fill=self.GRIS, font=f(8))
+        self._lignes_rivaux(94, f)
+        c.create_line(10 * s, 126 * s, self.W - 10 * s, 126 * s, fill=self.TRAIT)
+        c.create_text(14 * s, 146 * s, anchor="w", text="Arrêt", fill=self.GRIS, font=f(9))
+        self._dessiner_case_arret(56, 134, 112, 158, 120, 146, f)
+        txt, coul = self._texte_bas(f"{self.app.voiture} · {self.app.piste}"[:60])
+        c.create_text(14 * s, 176 * s, anchor="w", text=txt, fill=coul, font=f(8, False))
+
+    def _dessiner_compact(self):
+        c, s = self.canvas, self.echelle
+        f = lambda t, gras=True: (POLICE, int(t * s), "bold" if gras else "normal")
+        W = self.W / s
+        self._bande(8, 30, W - 8, 52, f, court=True, taille=9)
+        c.create_text(10 * s, 70 * s, anchor="w", text="Arrêt", fill=self.GRIS, font=f(8))
+        case, taille, _info, _m = self.app._case_arret()
+        fond = "#1f7a46" if case else "#e00000"
+        self._rrect(46 * s, 59 * s, 104 * s, 81 * s, 5 * s, fill=fond, outline=fond)
+        if case:
+            c.create_text(75 * s, 70 * s, text=case, fill="#ffffff", font=f(10))
+        else:
+            c.create_text(112 * s, 70 * s, anchor="w", text="à mesurer au puits", fill=self.GRIS, font=f(8, False))
+        r = self.app.sortie.resultat if self.app.sortie else {}
+        rivaux = {x["cote"]: x for x in r.get("rivaux") or []}
+        if r.get("etat") not in ("vert", "orange", "rouge"):
+            c.create_text(10 * s, 96 * s, anchor="w", text="Compétiteurs : en attente",
+                          fill=self.GRIS, font=f(8, False))
+        else:
+            for k, (cote, fleche) in enumerate((("devant", "▲"), ("derriere", "▼"))):
+                yy = (94 + k * 17) * s
+                x = rivaux.get(cote)
+                if not x:
+                    c.create_text(10 * s, yy, anchor="w", text=f"{fleche} --", fill=self.GRIS, font=f(8))
+                    continue
+                c.create_text(10 * s, yy, anchor="w", text=f"{fleche} P{x['position']} #{x['num']}",
+                              fill=self.TEXTE, font=f(9))
+                if x["aux_puits"]:
+                    txt, coul = "puits", self.GRIS
+                else:
+                    e = x["ecart"]
+                    txt = f"{'+' if e >= 0 else '−'}{abs(e):.0f} s"
+                    coul = self.TEXTE
+                    if cote == "devant" and e < 0:
+                        coul = "#2ecc71"
+                    elif cote == "derriere" and e > 0:
+                        coul = "#ff8c1a"
+                c.create_text((W - 10) * s, yy, anchor="e", text=txt, fill=coul, font=f(9))
+        msg, coul = self._texte_bas("")
+        if msg:
+            c.create_text(10 * s, 126 * s, anchor="w", text=msg[:34], fill=coul, font=f(7))
+
+    def _dessiner_banderole(self):
+        c, s = self.canvas, self.echelle
+        f = lambda t, gras=True: (POLICE, int(t * s), "bold" if gras else "normal")
+        txt, coul = self._texte_bas(f"{self.app.voiture} · {self.app.piste}"[:70])
+        if txt:
+            c.create_text(290 * s, 15 * s, anchor="w", text=txt,
+                          fill="#111" if self.app.demo and coul != self.CYAN else coul, font=f(8, False))
+        self._bande(12, 38, 380, 62, f)
+        c.create_text(14 * s, 103 * s, anchor="w", text="Arrêt", fill=self.GRIS, font=f(9))
+        self._dessiner_case_arret(54, 92, 110, 114, 118, 103, f)
+        c.create_line(392 * s, 36 * s, 392 * s, 118 * s, fill=self.TRAIT)
+        c.create_text(404 * s, 44 * s, anchor="w", text="COMPÉTITEURS À VOTRE SORTIE DES PUITS",
+                      fill=self.GRIS, font=f(9))
+        self._lignes_rivaux(70, f, x1=404, x2=788, pas=28, tl=13, tt=11)
+
 
 
 if __name__ == "__main__":

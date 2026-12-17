@@ -33,6 +33,9 @@ EXACT = {
     "MODE DÉMO · pas iRacing": "DEMO MODE · not iRacing",
     "DÉMO": "DEMO",
     "DÉMO · iRacing": "DEMO · iRacing",            # version 0.9.18
+    "pour iRacing": "for iRacing",                 # version 0.9.21
+    "DÉMO · pour iRacing": "DEMO · for iRacing",
+    "Pit Exit pour iRacing": "Pit Exit for iRacing",
     "DÉMO · PapaBinZ Fuel": "DEMO · PapaBinZ Fuel",
     "iRacing non connecté": "iRacing not connected",
     "non connecté": "not connected",
@@ -40,6 +43,23 @@ EXACT = {
     "Montez dans la voiture": "Get in the car",
     # incident devant (version 0.9.8)
     "INCIDENT DEVANT": "INCIDENT AHEAD",
+    # fenetre Pit Exit (version 0.9.20)
+    "DÉMO · PapaBinZ Pit Exit": "DEMO · PapaBinZ Pit Exit",
+    "DÉMO · Pit Exit": "DEMO · Pit Exit",
+    "FENÊTRE D'ARRÊT": "PIT WINDOW",
+    "ouverte": "open",
+    "un arrêt suffit pour finir": "one stop to finish",
+    "trop tôt pour un seul arrêt": "too early for one stop",
+    "aucun arrêt": "no stop",
+    "carburant suffisant": "enough fuel",
+    "puits": "pits",
+    "à mesurer au puits": "measure in the pits",
+    "Compétiteurs : en attente": "Rivals: waiting",
+    "Sortie des puits désactivée": "Pit exit turned off",
+    "Pit Exit : fenêtre montrée": "Pit Exit: window shown",
+    "Pit Exit : fenêtre cachée": "Pit Exit: window hidden",
+    # fin de course au leader (version 0.9.19)
+    "TOUR DE PLUS POSSIBLE": "EXTRA LAP POSSIBLE",
     "DEVANT": "AHEAD",
     # carburant
     "À BORD": "ON BOARD",
@@ -134,6 +154,7 @@ MOTIFS = [
     # fenetre d'arret
     (r"^dans (\S+) tours? · trop tôt pour un seul arrêt", r"in \1 laps · too early for one stop"),
     (r"^dans (\S+) tours? · trop tôt", r"in \1 laps · too early"),
+    (r"^dans (\S+) tours?$", r"in \1 laps"),
     (r"^in 1 laps\b", "in 1 lap"),
     # case Arret
     (r"^voie ", "lane "),

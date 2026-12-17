@@ -15,7 +15,10 @@
   "calcul": {
     "tours_moyenne": 5,
     "mode_prudent": false,
-    "ecart_tour_lent_pct": 10
+    "ecart_tour_lent_pct": 10,
+    "fin_au_leader": true,
+    "tour_de_plus_auto": true,
+    "tour_de_plus_seuil_s": 10
   },
   "envoi": {
     "ecart_min_litres": 0.5,
@@ -91,5 +94,13 @@
   "pneus": {
     "unite_pression": "kpa",
     "kpa_par_dixieme": 1.0
+  },
+  "affichage_trafic": {
+    "x": 620,
+    "y": 200,
+    "echelle": 1.0,
+    "opacite": 0.9,
+    "mode": "detaille",
+    "visible": true
   }
 }

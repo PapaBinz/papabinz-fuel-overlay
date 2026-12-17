@@ -6,12 +6,18 @@ A small, free fuel overlay for iRacing, written in Python. It measures your fuel
 
 ![Banner view](screenshots/banner.png)
 
-**New in 0.9.18:** the top bar shows the full name "PapaBinZ Fuel **iRacing**", like the iRacing Tire/Damage Overlay 0.12, so it is not mixed up with the Le Mans Ultimate overlays. In demo mode it shows "DEMO · PapaBinZ Fuel iRacing", and in compact view "iRacing". Nothing else changes: keep `consommations.json` and your settings, and unzip the new version over the old folder.
+> **Unofficial tool.** This is a free, personal, community project. It is not affiliated with, endorsed by or sponsored by iRacing.com Motorsport Simulations, LLC. iRacing is a trademark of iRacing.com Motorsport Simulations, LLC. The name is only used to say which simulator the tool works with. No iRacing logo is used.
 
-![Top bar in 0.9.18: detailed, compact and banner (demo)](screenshots/top_bar.png)
+**New in 0.9.21:** the top bars now say "PapaBinZ Fuel **for iRacing**" and "PapaBinZ Pit Exit **for iRacing**" ("pour iRacing" in French). The right-click menu (in French) shows a grey line: "Outil non officiel, non affilié à iRacing" (unofficial tool, not affiliated with iRacing). Nothing else changes: keep `consommations.json` and your settings, and unzip the new version over the old folder.
+
+![Top bar in 0.9.21: detailed, compact, demo and banner](screenshots/top_bar.png)
+
+**0.9.20:** pit exit traffic now has its own window, "PapaBinZ Pit Exit", separate from the fuel calculator. It opens with the fuel window and you can put it on another screen. It has the exit band, the GO / RISK / CAUTION start signal, the green or orange outline, the rivals and the stop box. Each window has its own detailed, compact and banner sizes. The fuel window right-click menu has "Fenêtre Pit Exit (sortie des puits) : montrer / cacher" (Pit Exit window: show / hide).
+
+**0.9.19:** in timed races, the end of the race now follows the leader, like iRacing does. The chequered flag falls when the leader crosses the line after the clock reaches zero, so the overlay counts your laps until that moment. It also shows "EXTRA LAP POSSIBLE" when a faster leader may give you one more lap. The demo has a simulated leader.
 
 ## Also here: PapaBinZ Tire/Damage Overlay for iRacing
-This repository also has a free **tyre and damage overlay** in the [`tire-damage-overlay`](tire-damage-overlay) folder. It estimates the wear and temperature of each tyre live, and recalibrates at each pit stop. It also shows the estimated impact zone after a hit, and a red front or rear downforce loss warning about 2 seconds after the hit. Since version 0.11, damage flashes for 15 seconds at most, then stays lit until the car is repaired. See the [iRacing Tire/Damage Overlay README](tire-damage-overlay/README.md), or download it from the [latest iRacing Tire/Damage release](https://github.com/PapaBinz/papabinz-fuel-overlay/releases/tag/tire-v0.12).
+This repository also has a free **tyre and damage overlay** in the [`tire-damage-overlay`](tire-damage-overlay) folder. It estimates the wear and temperature of each tyre live, and recalibrates at each pit stop. It also shows the estimated impact zone after a hit, and a red front or rear downforce loss warning about 2 seconds after the hit. Since version 0.11, damage flashes for 15 seconds at most, then stays lit until the car is repaired. See the [iRacing Tire/Damage Overlay README](tire-damage-overlay/README.md), or download it from the [latest iRacing Tire/Damage release](https://github.com/PapaBinz/papabinz-fuel-overlay/releases/tag/tire-v0.13).
 
 ![Tire/Damage Overlay: impact zone and downforce loss](tire-damage-overlay/screenshots/damage.png)
 
@@ -84,6 +90,9 @@ Your settings are saved in `config.json`. Fuel memory is in `consommations.json`
 
 ## Feedback
 This is a hobby project. Bug reports and ideas are welcome in the **Issues** tab. If something goes wrong, please attach your `diagnostic.txt`.
+
+## Trademarks
+iRacing is a trademark of iRacing.com Motorsport Simulations, LLC. These overlays are unofficial and are not affiliated with or endorsed by iRacing. They only use the word "iRacing" to say which simulator they work with ("for iRacing"), never the logo. They are free and are not sold.
 
 ## License
 MIT. See [LICENSE](LICENSE).

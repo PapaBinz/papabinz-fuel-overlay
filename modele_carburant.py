@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Calculs du PapaBinZ Fuel Overlay (version 0.1).
+Calculs du PapaBinZ Fuel Overlay (version 0.1, fin de course au leader en 0.9.19).
 Aucun acces a iRacing ici : ce module recoit des nombres et rend des nombres,
 ce qui permet de le tester sans le simulateur.
 
@@ -117,7 +117,43 @@ class ModeleCarburant:
 
 
 # ======================================================= distance restante
-def distance_restante(session, lap_completed, lap_pct, temps_tour):
+def fin_course_leader(temps_restant, moi_pct, moi_temps, leader, seuil_s=10.0):
+    """Version 0.9.19 : course au temps, fin decidee par le leader.
+    Dans iRacing, le damier tombe quand le LEADER passe la ligne pour la premiere fois
+    apres la fin du chrono. Ensuite chaque pilote finit a son propre passage suivant.
+    leader : dict(pct, temps, moi) ; moi = True si c'est nous le leader.
+    Retourne dict(distance, proche, ecart_leader_s, ecart_moi_s, t_damier_s).
+    proche = True si un petit changement de rythme peut ajouter un tour :
+      - le leader passe la ligne a moins de seuil_s APRES la fin du chrono
+        (un peu plus vite, il passe avant 0 et fait un tour de plus) ;
+      - nous passons la ligne a moins de seuil_s APRES le damier du leader
+        (un peu plus vite, nous passons avant lui et faisons un tour de plus).
+    Le seuil grandit avec le temps restant (1 % du chrono) : plus la fin est loin,
+    plus le rythme peut changer."""
+    T = max(float(temps_restant or 0.0), 0.0)
+    p = min(max(moi_pct or 0.0, 0.0), 0.999)
+    tm = float(moi_temps)
+    pl = min(max(leader.get("pct") or 0.0, 0.0), 0.999)
+    tl = float(leader.get("temps") or tm)
+    seuil = float(seuil_s) + 0.01 * T
+    # 1) heure du damier : premier passage du leader apres la fin du chrono
+    a = (1.0 - pl) * tl                          # temps avant son prochain passage
+    k = 0 if T <= a else int(math.ceil((T - a) / tl - 1e-9))
+    t_damier = a + k * tl
+    ecart_leader = t_damier - T                  # secondes apres 0 ou il passe la ligne
+    # 2) notre dernier passage : le premier a l'heure du damier ou apres
+    b = (1.0 - p) * tm
+    j = max(0, int(math.ceil((t_damier - b) / tm - 1e-9)))
+    t_fin = b + j * tm
+    ecart_moi = t_fin - t_damier
+    proche = T > 0 and ecart_leader < seuil
+    if not leader.get("moi") and ecart_moi < seuil:
+        proche = True
+    return dict(distance=j + 1.0 - p, proche=proche, ecart_leader_s=ecart_leader,
+                ecart_moi_s=None if leader.get("moi") else ecart_moi, t_damier_s=t_damier)
+
+
+def distance_restante(session, lap_completed, lap_pct, temps_tour, details=None):
     """Tours qu'il reste a parcourir jusqu'au damier, portion du tour en cours comprise.
     session : dict(tours_total, temps_restant, tours_restants_ex, fictive)
     Si la course a a la fois une limite de tours et une limite de temps,
@@ -136,9 +172,20 @@ def distance_restante(session, lap_completed, lap_pct, temps_tour):
         choix.append((max(ex + 1 - pct, 0.0), "tours"))
     t = session.get("temps_restant")
     if t is not None and 0 <= t < 604800 and temps_tour and temps_tour > 0:
-        # le damier tombe au premier passage de la ligne apres la fin du chrono
-        fin = math.ceil(pct + t / temps_tour)
-        choix.append((max(fin - pct, 0.0), "temps"))
+        leader = session.get("leader")
+        if leader:
+            # version 0.9.19 : le damier suit le leader, pas notre propre passage
+            r = fin_course_leader(t, pct, temps_tour, leader, session.get("seuil_tour_de_plus_s", 10.0))
+            dist = r["distance"]
+            if r["proche"] and session.get("tour_de_plus_auto", True):
+                dist += 1.0
+            if details is not None:
+                details.update(r, tour_ajoute=r["proche"] and session.get("tour_de_plus_auto", True))
+            choix.append((max(dist, 0.0), "temps"))
+        else:
+            # sans leader connu : premier passage de notre ligne apres la fin du chrono
+            fin = math.ceil(pct + t / temps_tour)
+            choix.append((max(fin - pct, 0.0), "temps"))
     if not choix:
         return None, ""
     return min(choix)
