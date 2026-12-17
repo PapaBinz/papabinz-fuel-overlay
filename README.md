@@ -8,7 +8,11 @@ A small, free fuel overlay for iRacing, written in Python. It measures your fuel
 
 > **Unofficial tool.** This is a free, personal, community project. It is not affiliated with, endorsed by or sponsored by iRacing.com Motorsport Simulations, LLC. iRacing is a trademark of iRacing.com Motorsport Simulations, LLC. The name is only used to say which simulator the tool works with. No iRacing logo is used.
 
-**New in 0.9.21:** the top bars now say "PapaBinZ Fuel **for iRacing**" and "PapaBinZ Pit Exit **for iRacing**" ("pour iRacing" in French). The right-click menu (in French) shows a grey line: "Outil non officiel, non affilié à iRacing" (unofficial tool, not affiliated with iRacing). Nothing else changes: keep `consommations.json` and your settings, and unzip the new version over the old folder.
+**New in 0.9.22:** Italian display. Right-click > "Langue / Language / Lingua" > Italiano. The Stream Deck language key now cycles French > English > Italian. The right-click menu itself stays in French. Nothing else changes: keep `consommations.json` and your settings, and unzip the new version over the old folder.
+
+![Italian display in 0.9.22](screenshots/italian.png)
+
+**0.9.21:** the top bars now say "PapaBinZ Fuel **for iRacing**" and "PapaBinZ Pit Exit **for iRacing**" ("pour iRacing" in French). The right-click menu (in French) shows a grey line: "Outil non officiel, non affilié à iRacing" (unofficial tool, not affiliated with iRacing). Nothing else changes: keep `consommations.json` and your settings, and unzip the new version over the old folder.
 
 ![Top bar in 0.9.21: detailed, compact, demo and banner](screenshots/top_bar.png)
 
@@ -17,7 +21,7 @@ A small, free fuel overlay for iRacing, written in Python. It measures your fuel
 **0.9.19:** in timed races, the end of the race now follows the leader, like iRacing does. The chequered flag falls when the leader crosses the line after the clock reaches zero, so the overlay counts your laps until that moment. It also shows "EXTRA LAP POSSIBLE" when a faster leader may give you one more lap. The demo has a simulated leader.
 
 ## Also here: PapaBinZ Tire/Damage Overlay for iRacing
-This repository also has a free **tyre and damage overlay** in the [`tire-damage-overlay`](tire-damage-overlay) folder. It estimates the wear and temperature of each tyre live, and recalibrates at each pit stop. It also shows the estimated impact zone after a hit, and a red front or rear downforce loss warning about 2 seconds after the hit. Since version 0.11, damage flashes for 15 seconds at most, then stays lit until the car is repaired. See the [iRacing Tire/Damage Overlay README](tire-damage-overlay/README.md), or download it from the [latest iRacing Tire/Damage release](https://github.com/PapaBinz/papabinz-fuel-overlay/releases/tag/tire-v0.13).
+This repository also has a free **tyre and damage overlay** in the [`tire-damage-overlay`](tire-damage-overlay) folder. It estimates the wear and temperature of each tyre live, and recalibrates at each pit stop. It also shows the estimated impact zone after a hit, and a red front or rear downforce loss warning about 2 seconds after the hit. Since version 0.11, damage flashes for 15 seconds at most, then stays lit until the car is repaired. See the [iRacing Tire/Damage Overlay README](tire-damage-overlay/README.md), or download it from the [latest iRacing Tire/Damage release](https://github.com/PapaBinz/papabinz-fuel-overlay/releases/tag/tire-v0.14).
 
 ![Tire/Damage Overlay: impact zone and downforce loss](tire-damage-overlay/screenshots/damage.png)
 
@@ -46,7 +50,7 @@ The [`lmu-tire-damage-overlay`](lmu-tire-damage-overlay) folder has the same tyr
 - Warning when there is an incident ahead of you. All warnings are visual only, with no sounds.
 - **Three layouts:** detailed, compact, and a wide banner for the top of the screen. You can resize them and stretch them in width and height.
 - Per car and per track memory of fuel use.
-- English or French display (right-click > "Langue / Language").
+- English, French or Italian display (right-click > "Langue / Language / Lingua").
 - Demo mode, so you can try it without iRacing.
 - Optional global hotkeys (F13 to F24, Shift+ and Alt+) to control it from a Stream Deck with the built-in "Hotkey" action.
 

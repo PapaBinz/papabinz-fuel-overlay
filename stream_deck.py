@@ -64,7 +64,7 @@ ACTIONS = [
     ("cacher", "", "CACHER\nMONTRER", "Cacher ou montrer l'overlay"),
     ("taille_moins", "", "TAILLE\n-", "Texte plus petit"),
     ("taille_plus", "", "TAILLE\n+", "Texte plus grand"),
-    ("langue", "", "FR / EN", "Changer la langue"),
+    ("langue", "", "FR EN IT", "Changer la langue (français, anglais, italien)"),
 ]
 
 TOUCHES_DEFAUT = {nom: touche for nom, touche, _t, _d in ACTIONS}

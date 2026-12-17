@@ -2,7 +2,11 @@
 
 > **Unofficial tool.** This is a free, personal, community project. It is not affiliated with, endorsed by or sponsored by iRacing.com Motorsport Simulations, LLC. iRacing is a trademark of iRacing.com Motorsport Simulations, LLC. The name is only used to say which simulator the tool works with. No iRacing logo is used.
 
-**New in 0.13:** the top bar now says "PapaBinZ Tire/Damage **for iRacing**", and "for iRacing" in compact view (the orange bar shows demo mode). The right-click menu shows a grey line: "Unofficial tool, not affiliated with iRacing". Nothing else changes: keep your calibration files and unzip the new version over the old folder.
+**New in 0.14:** Italian display and voice. Right-click > "Language / Lingua" > Italiano. Voice alerts are spoken in Italian if a Windows Italian voice (for example Elsa or Cosimo) is installed; otherwise they stay in English. The right-click menu itself stays in English. Nothing else changes: keep your calibration files and unzip the new version over the old folder.
+
+![Italian display in 0.14](screenshots/italian.png)
+
+**0.13:** the top bar now says "PapaBinZ Tire/Damage **for iRacing**", and "for iRacing" in compact view (the orange bar shows demo mode). The right-click menu shows a grey line: "Unofficial tool, not affiliated with iRacing". Nothing else changes: keep your calibration files and unzip the new version over the old folder.
 
 ![Top bar in 0.13: live and demo, detailed and compact](screenshots/top_bar.png)
 

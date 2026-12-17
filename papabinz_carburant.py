@@ -2,6 +2,7 @@
 """
 Outil non officiel, non affilie a iRacing.com Motorsport Simulations, LLC. iRacing est une marque
 d'iRacing.com Motorsport Simulations, LLC ; le nom sert seulement a dire avec quel simulateur l'outil fonctionne.
+Version 0.9.22 : affichage en italien (menu Langue / Language / Lingua).
 Version 0.9.21 : « pour iRacing » dans la barre du haut, notice de non-affiliation dans le menu.
 
 PapaBinZ Fuel Overlay - Carburant en temps reel et reglage automatique de la boite noire (iRacing)
@@ -40,7 +41,7 @@ from incident_devant import DetecteurIncident, DEFAUT_INCIDENT
 from stream_deck import RaccourcisStreamDeck, TOUCHES_DEFAUT, PLAN as PLAN_DECK, ACTIONS as ACTIONS_DECK
 from pneus_deck import CommandesPneus
 
-VERSION = "0.9.21"
+VERSION = "0.9.22"
 NOTICE = "Outil non officiel, non affilié à iRacing (iRacing est une marque d'iRacing.com Motorsport Simulations, LLC)"
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 F_CONFIG = os.path.join(DOSSIER, "config.json")
@@ -512,7 +513,7 @@ class Overlay:
         if self.mode not in self.TAILLES:
             self.mode = "detaille"
         self.alpha = a.get("opacite", 0.9)
-        self.langue = a.get("langue", "fr") if a.get("langue") in ("fr", "en") else "fr"
+        self.langue = a.get("langue", "fr") if a.get("langue") in ("fr", "en", "it") else "fr"
         self.root = tk.Tk()
         self.root.title("PapaBinZ Fuel Overlay")
         self.root.overrideredirect(True)
@@ -549,7 +550,8 @@ class Overlay:
         langue = tk.Menu(self.menu, tearoff=0)
         langue.add_command(label="Français", command=lambda: self._choisir_langue("fr"))
         langue.add_command(label="English", command=lambda: self._choisir_langue("en"))
-        self.menu.add_cascade(label="Langue / Language", menu=langue)
+        langue.add_command(label="Italiano", command=lambda: self._choisir_langue("it"))
+        self.menu.add_cascade(label="Langue / Language / Lingua", menu=langue)
         taille = tk.Menu(self.menu, tearoff=0)
         for nom, v in (("Très petit (50 %)", 0.5), ("Petit (70 %)", 0.7), ("Moyen (85 %)", 0.85),
                        ("Normal (100 %)", 1.0), ("Grand (120 %)", 1.2), ("Très grand (150 %)", 1.5)):
@@ -701,7 +703,8 @@ class Overlay:
         elif nom == "taille_plus":
             self._zoom(0.1)
         elif nom == "langue":
-            self._choisir_langue("en" if self.langue == "fr" else "fr")
+            # Stream Deck : francais -> anglais -> italien -> francais
+            self._choisir_langue({"fr": "en", "en": "it"}.get(self.langue, "fr"))
         elif nom == "cacher":
             self.cache_manuel = not self.cache_manuel
             if self.cache_manuel:
@@ -825,11 +828,11 @@ class Overlay:
         sauver_json(F_CONFIG, self.cfg)
 
     def _choisir_langue(self, langue):
-        """Langue de l'affichage (fr / en). Le menu du clic droit reste en francais."""
+        """Langue de l'affichage (fr / en / it). Le menu du clic droit reste en francais."""
         self.langue = langue
         self._sauver()
         self._redimensionner()
-        self._message("Langue : français" if langue == "fr" else "Language: English", 3)
+        self._message({"fr": "Langue : français", "en": "Language: English", "it": "Lingua: italiano"}[langue], 3)
 
     def _molette(self, e):
         self._zoom(0.1 if e.delta > 0 else -0.1)

@@ -1,12 +1,12 @@
 # -*- coding: utf-8 -*-
 """
-Langue de l'affichage (version 0.10) : francais ou anglais.
+Langue de l'affichage (version 0.10) : francais ou anglais ; italien depuis la version 0.9.22.
 
 Les textes sont ecrits en francais dans le code. En anglais, chaque texte est traduit
 juste avant d'etre dessine (canvas.create_text) : les calculs ne changent jamais.
 1. Phrases exactes (EXACT).
 2. Phrases avec des chiffres (MOTIFS, expressions regulieres), dans l'ordre.
-3. En anglais, la virgule decimale devient un point : 7,5 -> 7.5.
+3. En anglais, la virgule decimale devient un point : 7,5 -> 7.5 (en italien, elle reste).
 Le menu du clic droit reste en francais.
 """
 import re
@@ -209,14 +209,198 @@ _MOTIFS = [(re.compile(m), r) for m, r in MOTIFS]
 _DECIMALE = re.compile(r"(\d),(\d)")
 
 
+# ======================================================================
+# Italiano (version 0.9.22) : memes cles francaises que EXACT / MOTIFS.
+# La virgule decimale reste une virgule en italien (7,5).
+# ======================================================================
+EXACT_IT = {
+    "Affichage détaillé": "Vista dettagliata",
+    "Affichage compact": "Vista compatta",
+    "Affichage banderole": "Vista a banner",
+    "Réservoir inconnu": "Serbatoio sconosciuto",
+    "Hors course : c'est votre quantité": "Fuori gara: è la tua quantità",
+    "Quantité à ajouter": "Quantità da aggiungere",
+    "Quantité à ajouter au prochain arrêt": "Quantità da aggiungere alla prossima sosta",
+    "Litres": "Litri",
+    "Gallons": "Galloni",
+    "OK": "OK",
+    "Annuler": "Annulla",
+    "Calcul de l'overlay": "Calcolo dell'overlay",
+    "Entrez un nombre (0 ou plus)": "Inserisci un numero (0 o più)",
+    "Calcul pas encore prêt": "Calcolo non ancora pronto",
+    "Retour au calcul de l'overlay": "Ritorno al calcolo dell'overlay",
+    "MODE DÉMO · pas iRacing": "MODALITÀ DEMO · non iRacing",
+    "DÉMO": "DEMO",
+    "DÉMO · iRacing": "DEMO · iRacing",
+    "pour iRacing": "per iRacing",
+    "DÉMO · pour iRacing": "DEMO · per iRacing",
+    "Pit Exit pour iRacing": "Pit Exit per iRacing",
+    "DÉMO · PapaBinZ Fuel": "DEMO · PapaBinZ Fuel",
+    "iRacing non connecté": "iRacing non connesso",
+    "non connecté": "non connesso",
+    "En attente d'iRacing...": "In attesa di iRacing...",
+    "Montez dans la voiture": "Sali in macchina",
+    "INCIDENT DEVANT": "INCIDENTE AVANTI",
+    "DÉMO · PapaBinZ Pit Exit": "DEMO · PapaBinZ Pit Exit",
+    "DÉMO · Pit Exit": "DEMO · Pit Exit",
+    "FENÊTRE D'ARRÊT": "FINESTRA PIT",
+    "ouverte": "aperta",
+    "un arrêt suffit pour finir": "una sosta basta per finire",
+    "trop tôt pour un seul arrêt": "troppo presto per una sola sosta",
+    "aucun arrêt": "nessuna sosta",
+    "carburant suffisant": "carburante sufficiente",
+    "puits": "box",
+    "à mesurer au puits": "da misurare ai box",
+    "Compétiteurs : en attente": "Avversari: in attesa",
+    "Sortie des puits désactivée": "Uscita box disattivata",
+    "Pit Exit : fenêtre montrée": "Pit Exit: finestra visibile",
+    "Pit Exit : fenêtre cachée": "Pit Exit: finestra nascosta",
+    "TOUR DE PLUS POSSIBLE": "GIRO IN PIÙ POSSIBILE",
+    "DEVANT": "DAVANTI",
+    "À BORD": "A BORDO",
+    "TOURS RESTANTS": "GIRI RIMASTI",
+    "TEMPS RESTANT": "TEMPO RIMASTO",
+    "TOURS": "GIRI",
+    "TEMPS": "TEMPO",
+    "À AJOUTER": "AGGIUNGI",
+    "Conso dernier tour": "Consumo ultimo giro",
+    "Conso moyenne": "Consumo medio",
+    "Conso mémoire": "Media salvata",
+    "Course": "Gara",
+    "Course terminée": "Gara finita",
+    "terminée": "finita",
+    "chrono de course": "tempo di gara",
+    "estimé": "stimato",
+    "damier": "bandiera a scacchi",
+    "mesure en cours": "misura in corso",
+    "après 1 tour propre": "dopo 1 giro pulito",
+    "séance sans fin de course": "sessione senza fine gara",
+    "Carburant suffisant": "Carburante sufficiente",
+    "aucun ajout": "niente da aggiungere",
+    "2 arrêts nécessaires": "2 soste necessarie",
+    "jusqu'à l'arrivée": "fino al traguardo",
+    "AutoFuel iRacing actif : le désactiver": "AutoFuel di iRacing attivo: disattivalo",
+    "Essai : en attente du setup": "Prove: in attesa del setup",
+    "case carburant décochée": "casella carburante non spuntata",
+    "votre choix": "la tua scelta",
+    "Essai : votre quantité": "Prove: la tua quantità",
+    "Un autre outil modifie le carburant": "Un altro programma modifica il carburante",
+    "Marge": "Scorta",
+    "Alerte": "Avviso",
+    "MANUEL": "MANUALE",
+    "Arrêt": "Sosta",
+    "RISQUE": "RISCHIO",
+    "ATTENTION": "ATTENZIONE",
+    "Fenêtre d'arrêt": "Finestra pit",
+    "ouverte · un arrêt suffit pour finir": "aperta · una sosta basta per finire",
+    "aucun arrêt nécessaire": "nessuna sosta necessaria",
+    "COMPÉTITEURS À VOTRE SORTIE DES PUITS": "AVVERSARI ALLA TUA USCITA BOX",
+    "Compétiteurs : en attente de la sortie des puits": "Avversari: in attesa dell'uscita box",
+    "Compétiteurs : classement pas encore connu": "Avversari: classifica non ancora nota",
+    "vide · faites un arrêt au puits pour le mesurer": "vuoto · fai una sosta ai box per misurarlo",
+    "Largeur minimale (place du texte)": "Larghezza minima (spazio per il testo)",
+    "Hauteur minimale (place du texte)": "Altezza minima (spazio per il testo)",
+    "AUTO : l'overlay règle la boîte noire": "AUTO: l'overlay imposta il pit box",
+    "MANUEL : la boîte noire n'est plus touchée": "MANUALE: il pit box non viene più toccato",
+    "Mémoire de consommation effacée": "Memoria dei consumi cancellata",
+    "Arrêt mesuré effacé": "Sosta misurata cancellata",
+    "Envoi à la boîte noire impossible": "Invio al pit box impossibile",
+    "Temps d'arrêt effacé": "Tempo di sosta cancellato",
+    "Sortie des puits : votre classe seulement": "Uscita box: solo la tua classe",
+    "Sortie des puits : toutes les classes": "Uscita box: tutte le classi",
+    "Pneus : repérée seule (après le plein par défaut)": "Gomme: rilevato da solo (dopo il rifornimento di default)",
+    "Pneus : pneus après le plein": "Gomme: gomme dopo il rifornimento",
+    "Pneus : pneus et plein en même temps": "Gomme: gomme e rifornimento insieme",
+    "INCIDENT": "INCIDENTE",
+    # messages de langue (version 0.9.22)
+    "Lingua: italiano": "Lingua: italiano",
+}
+
+MOTIFS_IT = [
+    (r"^Marge en tours · alerte en tours", "Scorta in giri · avviso in giri"),
+    (r"\(DÉMO\)", "(DEMO)"),
+    (r"^calcul (\d+) L · correction ([+-]\d+) L$", r"calcolo \1 L · correzione \2 L"),
+    (r"^Correction ([+-]\d+) L$", r"Correzione \1 L"),
+    (r"^Correction remise à 0$", "Correzione azzerata"),
+    (r"^Boîte noire : seulement en roulant$", "Pit box: solo in movimento"),
+    (r"^SORTIE : ", "USCITA: "),
+    (r"\bDANS LE TRAFIC\b", "NEL TRAFFICO"),
+    (r"\bTRAFIC PROCHE\b", "TRAFFICO VICINO"),
+    (r"\bLIBRE\b", "LIBERA"),
+    (r"arrêt à mesurer au puits", "sosta da misurare ai box"),
+    (r"arrêt à mesurer", "sosta da misurare"),
+    (r"repérage de l'entrée et de la sortie", "rilevamento di entrata e uscita"),
+    (r"temps au tour en mesure", "tempo sul giro in misura"),
+    (r"derr\. #", "dietro #"),
+    (r"dev\. #", "davanti #"),
+    (r"^devant de (\S+) s à votre sortie", r"\1 s davanti alla tua uscita"),
+    (r"^derrière de (\S+) s à votre sortie", r"\1 s dietro alla tua uscita"),
+    (r" · déjà arrêté", " · già fermato"),
+    (r"vous êtes en tête de votre classe", "sei in testa alla tua classe"),
+    (r"personne derrière vous", "nessuno dietro di te"),
+    (r"dans la voie des puits", "nella corsia box"),
+    (r"^dans (\S+) tours? · trop tôt pour un seul arrêt", r"tra \1 giri · troppo presto per una sola sosta"),
+    (r"^dans (\S+) tours? · trop tôt", r"tra \1 giri · troppo presto"),
+    (r"^dans (\S+) tours?$", r"tra \1 giri"),
+    (r"^tra 1 giri\b", "tra 1 giro"),
+    (r"^voie ", "corsia "),
+    (r"\bsans plein\b", "senza benzina"),
+    (r"\bsans pneus\b", "senza gomme"),
+    (r"\b(\d) pneus\b", r"\1 gomme"),
+    (r"^arrêt mesuré ", "sosta misurata "),
+    (r"^mesuré : ", "misurato: "),
+    (r"\bpompe à mesurer\b", "pompa da misurare"),
+    (r"\bpneus à mesurer\b", "gomme da misurare"),
+    (r"\bpompe\b", "pompa"),
+    (r"\bpneus\b", "gomme"),
+    (r"^Conso moyenne \((\d+)\)", r"Consumo medio (\1)"),
+    (r"^Plein ", "Pieno "),
+    (r" tours · au temps$", " giri · a tempo"),
+    (r" tours · aux tours$", " giri · a giri"),
+    (r" tours · terminée$", " giri · finita"),
+    (r"\btours?\b · ", "giri · "),
+    (r"^Boîte noire : ", "Pit box: "),
+    (r"^Boîte : ", "Box: "),
+    (r"case décochée", "non spuntata"),
+    (r"mise à jour au prochain tour", "aggiornato al prossimo giro"),
+    (r"au prochain tour", "al prossimo giro"),
+    (r"prochain tour", "prossimo giro"),
+    (r"\bconfirmé\b", "confermato"),
+    (r"\bconfir$", "confer"),
+    (r"\(simulé\)", "(simulato)"),
+    (r"\(simulé$", "(simulato"),
+    (r"^Envoyé : ", "Inviato: "),
+    (r"^votre quantité · calcul (\d+) L", r"la tua quantità · calcolo \1 L"),
+    (r"^Prochain arrêt : ([\d.,]+) gal = (\d+) L", r"Prossima sosta: \1 gal = \2 L"),
+    (r"^Votre quantité : (\d+) L \(case décochée\)", r"La tua quantità: \1 L (non spuntata)"),
+    (r"^Votre quantité : (\d+) L", r"La tua quantità: \1 L"),
+    (r"^Essai : base (\d+) L · setup non touché", r"Prove: base \1 L · setup non toccato"),
+    (r"^essai : base (\d+) L", r"prove: base \1 L"),
+    (r"^base (\d+) L · correction ([+-]\d+) L$", r"base \1 L · correzione \2 L"),
+    (r"^Essai : course fictive de (\d+) tours", r"Prove: gara simulata di \1 giri"),
+    (r"^Nouvelle course fictive de (\d+) tours", r"Nuova gara simulata di \1 giri"),
+    (r"^Taille (\d+) %", r"Dimensione \1 %"),
+    (r"^Hauteur (\d+) % · largeur (\d+) %", r"Altezza \1 % · larghezza \2 %"),
+    (r"^Hauteur (\d+) %", r"Altezza \1 %"),
+    (r"^Largeur (\d+) %", r"Larghezza \1 %"),
+    (r"^Opacité ", "Opacità "),
+    (r"^Marge de sécurité : (\S+) tour", r"Scorta di sicurezza: \1 giro"),
+    (r"^Alerte à (\d+) tours restants", r"Avviso a \1 giri rimasti"),
+    (r"^Temps d'arrêt : ", "Tempo di sosta: "),
+]
+_MOTIFS_IT = [(re.compile(m), r) for m, r in MOTIFS_IT]
+LANGUES = ("fr", "en", "it")
+
+
 def traduire(texte, langue="fr"):
-    """Texte affiche dans la langue choisie ('fr' : inchange)."""
-    if langue != "en" or not isinstance(texte, str) or not texte:
+    """Texte affiche dans la langue choisie ('fr' : inchange, 'en' : anglais, 'it' : italien)."""
+    if langue not in ("en", "it") or not isinstance(texte, str) or not texte:
         return texte
-    t = EXACT.get(texte)
+    exact, motifs = (EXACT, _MOTIFS) if langue == "en" else (EXACT_IT, _MOTIFS_IT)
+    t = exact.get(texte)
     if t is None:
         t = texte
-        for motif, rempl in _MOTIFS:
+        for motif, rempl in motifs:
             t = motif.sub(rempl, t)
-        t = EXACT.get(t, t)
-    return _DECIMALE.sub(r"\1.\2", t)
+        t = exact.get(t, t)
+    return _DECIMALE.sub(r"\1.\2", t) if langue == "en" else t
