@@ -4,6 +4,7 @@ PapaBinZ Tire/Damage Overlay - Usure et temperature des pneus estimees en temps 
 =================================================================================
 Unofficial tool, not affiliated with iRacing.com Motorsport Simulations, LLC. iRacing is a trademark
 of iRacing.com Motorsport Simulations, LLC; the name is only used to say which simulator the tool works with.
+Version 0.16 (French display and voice: right-click menu, Language / Lingua / Langue)
 Version 0.15 (tablet web page: right-click menu, Tablet; read only)
 Version 0.14 (Italian display and voice: right-click menu, Language / Lingua)
 Version 0.13 (top bar: "for iRacing", non-affiliation notice in the right-click menu)
@@ -366,13 +367,16 @@ class Sons(threading.Thread):
 
     @staticmethod
     def _choisir_voix(moteur, langue):
-        """Voix italienne si demandee et installee, sinon anglaise. Retourne True si italienne."""
+        """Voix italienne ou francaise si demandee et installee, sinon anglaise.
+        Retourne True si la voix est dans la langue demandee (version 0.16 : francais)."""
         voix = moteur.getProperty("voices")
-        if langue == "it":
+        cles = {"it": ("it_", "it-", "italian", "italiano", "elsa", "cosimo"),
+                "fr": ("fr_", "fr-", "french", "français", "francais", "hortense", "julie", "paul",
+                       "caroline", "sylvie", "claude")}.get(langue)
+        if cles:
             for v in voix:
                 nom = (v.name + " " + v.id + " " + str(v.languages)).lower()
-                if "it_" in nom or "it-" in nom or "italian" in nom or "italiano" in nom \
-                        or "elsa" in nom or "cosimo" in nom:
+                if any(k in nom for k in cles):
                     moteur.setProperty("voice", v.id)
                     return True
         for v in voix:
@@ -409,8 +413,8 @@ class Sons(threading.Thread):
                     else:
                         print(f"[BIP {val}]")
                 elif genre == "voix":
-                    if self.voix_it and self.langue == "it":
-                        val = traduire_voix(val)
+                    if self.voix_it and self.langue in ("it", "fr"):
+                        val = traduire_voix(val, self.langue)
                     if moteur:
                         moteur.say(val)
                         moteur.runAndWait()
@@ -507,7 +511,7 @@ class Overlay:
         self.echelle = a["echelle"]
         self.mode = a.get("mode", "detaille")
         self.alpha = a.get("opacite", 0.9)
-        self.langue = a.get("langue", "en") if a.get("langue") in ("en", "it") else "en"
+        self.langue = a.get("langue", "en") if a.get("langue") in ("en", "it", "fr") else "en"
         self.root = tk.Tk()
         self.root.title("PapaBinZ Tire/Damage Overlay")
         self.root.overrideredirect(True)
@@ -540,7 +544,8 @@ class Overlay:
         langue = tk.Menu(self.menu, tearoff=0)
         langue.add_command(label="English", command=lambda: self._choisir_langue("en"))
         langue.add_command(label="Italiano", command=lambda: self._choisir_langue("it"))
-        self.menu.add_cascade(label="Language / Lingua", menu=langue)
+        langue.add_command(label="Français", command=lambda: self._choisir_langue("fr"))     # version 0.16
+        self.menu.add_cascade(label="Language / Lingua / Langue", menu=langue)
         taille = tk.Menu(self.menu, tearoff=0)
         for nom, v in (("Very small (50 %)", 0.5), ("Small (70 %)", 0.7), ("Medium (85 %)", 0.85),
                        ("Normal (100 %)", 1.0), ("Large (120 %)", 1.2), ("Very large (150 %)", 1.5)):
@@ -621,11 +626,11 @@ class Overlay:
         sauver_json(F_CONFIG, self.cfg)
 
     def _choisir_langue(self, langue):
-        """Version 0.14 : affichage et voix en anglais ou en italien. Le menu reste en anglais."""
+        """Version 0.14 : affichage et voix en anglais ou en italien (0.16 : francais). Le menu reste en anglais."""
         self.langue = langue
         self.sons.langue = langue
         self._sauver_position()
-        self._message("Lingua: italiano" if langue == "it" else "Language: English", 3)
+        self._message({"it": "Lingua: italiano", "fr": "Langue : français"}.get(langue, "Language: English"), 3)
 
     def _molette(self, e):
         self._zoom(0.1 if e.delta > 0 else -0.1)
