@@ -14,6 +14,8 @@ import re
 LANGUES = ("en", "it", "fr")
 
 EXACT_IT = {
+    "Updates: check on": "Aggiornamenti: controllo attivo",
+    "Updates: check off": "Aggiornamenti: controllo spento",
     "Position locked": "Posizione bloccata",
     "Position unlocked: drag to move": "Posizione libera: trascina per spostare",
     "Position locked: right-click to unlock": "Posizione bloccata: clic destro per sbloccarla",
@@ -103,6 +105,7 @@ MOTIFS_IT = [
 # version 0.19 : « FRONT DOWNFORCE LOSS -35 % »
 MOTIFS_IT.insert(0, (r"^(FRONT \+ REAR|FRONT|REAR) DOWNFORCE LOSS(?= -)",
                       lambda m: EXACT_IT[m.group(0)]))
+MOTIFS_IT.insert(0, (r"^New version ([\d.]+) available \(right-click\)$", r"Nuova versione \1 disponibile (clic destro)"))   # version 0.20
 _MOTIFS_IT = [(re.compile(m), r) for m, r in MOTIFS_IT]
 
 
@@ -156,6 +159,8 @@ EXACT_FR = {
     "Language: English": "Language: English",
     "Lingua: italiano": "Lingua: italiano",
     "Langue : français": "Langue : français",
+    "Updates: check on": "Mises à jour : vérification activée",
+    "Updates: check off": "Mises à jour : vérification désactivée",
     "Position locked": "Position verrouillée",
     "Position unlocked: drag to move": "Position libre : glissez pour déplacer",
     "Position locked: right-click to unlock": "Position verrouillée : clic droit pour la libérer",
@@ -202,6 +207,7 @@ MOTIFS_FR = [
 # version 0.19 : « FRONT DOWNFORCE LOSS -35 % »
 MOTIFS_FR.insert(0, (r"^(FRONT \+ REAR|FRONT|REAR) DOWNFORCE LOSS(?= -)",
                       lambda m: EXACT_FR[m.group(0)]))
+MOTIFS_FR.insert(0, (r"^New version ([\d.]+) available \(right-click\)$", r"Nouvelle version \1 disponible (clic droit)"))   # version 0.20
 _MOTIFS_FR = [(re.compile(m), r) for m, r in MOTIFS_FR]
 
 
@@ -217,7 +223,7 @@ def traduire(texte, langue="en"):
             t = motif.sub(rempl, t)
         t = exact.get(t, t)
     # en italien et en francais, la virgule decimale : 12.5 % -> 12,5 % (pas dans une adresse web)
-    if "http" in t or re.search(r"\d+\.\d+\.\d+", t):
+    if "http" in t or "version" in t.lower() or re.search(r"\d+\.\d+\.\d+", t):
         return t
     return re.sub(r"(\d)\.(\d)", r"\1,\2", t)
 

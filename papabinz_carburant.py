@@ -2,6 +2,7 @@
 """
 Outil non officiel, non affilie a iRacing.com Motorsport Simulations, LLC. iRacing est une marque
 d'iRacing.com Motorsport Simulations, LLC ; le nom sert seulement a dire avec quel simulateur l'outil fonctionne.
+Version 0.9.27 : avis de mise à jour (GitHub, 1 fois par jour, menu du clic droit, désactivable).
 Version 0.9.26 : position verrouillée (Fuel et Pit Exit restent à leur place, menu du clic droit).
 Version 0.9.23 : page web pour tablette (menu « Tablette »), lecture seulement.
 Version 0.9.22 : affichage en italien (menu Langue / Language / Lingua).
@@ -44,8 +45,9 @@ from stream_deck import RaccourcisStreamDeck, TOUCHES_DEFAUT, PLAN as PLAN_DECK,
 from pneus_deck import CommandesPneus
 from economie import Economie
 from serveur_web import ServeurWeb
+from maj import VerifMaj
 
-VERSION = "0.9.26"
+VERSION = "0.9.27"
 NOTICE = "Outil non officiel, non affilié à iRacing (iRacing est une marque d'iRacing.com Motorsport Simulations, LLC)"
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 F_CONFIG = os.path.join(DOSSIER, "config.json")
@@ -455,6 +457,8 @@ class Overlay:
 
     def __init__(self, demo=False, auto=False):
         self.cfg = completer(charger_json(F_CONFIG, {}) or {}, json.loads(json.dumps(CONFIG_DEFAUT)))
+        # version 0.9.27 : avis de mise a jour (etiquettes v0.9.x du depot GitHub)
+        self.maj = VerifMaj(VERSION, r"^v(\d+(?:\.\d+)+)$", self.cfg.setdefault("mise_a_jour", {}))
         self.memoires = charger_json(F_MEMOIRE, {})
         self.puits = charger_json(F_PUITS, {})
         self.sortie = None
@@ -602,6 +606,13 @@ class Overlay:
         self.menu.add_command(label="Tablette : afficher l'adresse à taper", command=self._adresse_web)
         self.menu.add_separator()
         self.menu.add_command(label="Stream Deck : liste des touches", command=self._liste_touches)
+        self.menu.add_separator()
+        # version 0.9.27 : mise a jour
+        self.var_maj = tk.BooleanVar(self.root, value=bool(self.maj.r.get("actif", True)))
+        self.menu.add_checkbutton(label="Vérifier les mises à jour (GitHub, 1 fois par jour)",
+                                  variable=self.var_maj, command=self._basculer_maj)
+        self.menu.add_command(label="Mise à jour : ouvrir la page des versions", command=self.maj.ouvrir_page)
+        self._menu_maj = self.menu.index("end")
         self.menu.add_separator()
         self.menu.add_command(label=NOTICE, state="disabled")       # version 0.9.21
         self.menu.add_command(label="Quitter", command=self.quitter)
@@ -1432,7 +1443,43 @@ class Overlay:
         self.root.after(350, self._clignoter)
         self.root.after(2000, self._garder_position)          # version 0.9.26
         self.root.after(2100, self.trafic._garder_position)
+        self.root.after(8000, self._debut_maj)                # version 0.9.27
         self.root.mainloop()
+
+    # ------------------------------------------------------------ mise a jour (version 0.9.27)
+    def _debut_maj(self):
+        self._annoncer_maj()               # version deja connue (verification d'un autre jour)
+        if self.maj.lancer():
+            self.root.after(1000, self._suivre_maj, 30)
+
+    def _suivre_maj(self, essais):
+        if self.maj.termine():
+            sauver_json(F_CONFIG, self.cfg)
+            self._annoncer_maj()
+        elif essais > 0:
+            self.root.after(1000, self._suivre_maj, essais - 1)
+
+    def _annoncer_maj(self):
+        d = self.maj.disponible()
+        try:
+            self.menu.entryconfig(self._menu_maj, label=(f"Mise à jour disponible : version {d[0]} (ouvrir la page)"
+                                                          if d else "Mise à jour : ouvrir la page des versions"))
+        except tk.TclError:
+            pass
+        if d:
+            self._message(f"Nouvelle version {d[0]} disponible (clic droit)", 8)
+
+    def _basculer_maj(self):
+        self.maj.r["actif"] = not self.maj.r.get("actif", True)
+        self.var_maj.set(self.maj.r["actif"])
+        sauver_json(F_CONFIG, self.cfg)
+        if self.maj.r["actif"]:
+            self._message("Mises à jour : vérification activée", 3)
+            if self.maj.lancer(force=True):
+                self.root.after(1000, self._suivre_maj, 30)
+        else:
+            self._message("Mises à jour : vérification désactivée", 3)
+        self._annoncer_maj() if not self.maj.r["actif"] else None
 
     def _clignoter(self):
         self.clignote = not self.clignote

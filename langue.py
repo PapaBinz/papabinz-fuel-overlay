@@ -12,6 +12,9 @@ Le menu du clic droit reste en francais.
 import re
 
 EXACT = {
+    # mise a jour (version 0.9.27)
+    "Mises à jour : vérification activée": "Updates: check on",
+    "Mises à jour : vérification désactivée": "Updates: check off",
     # position verrouillee (version 0.9.26)
     "Position verrouillée": "Position locked",
     "Position libre : glissez pour déplacer": "Position unlocked: drag to move",
@@ -139,6 +142,7 @@ EXACT = {
 
 # (motif, remplacement), appliques dans l'ordre sur le texte entier
 MOTIFS = [
+    (r"^Nouvelle version ([\d.]+) disponible \(clic droit\)$", r"New version \1 available (right-click)"),
     # economie de carburant (version 0.9.25)
     (r" L vs habitude", " L vs usual"),
     (r"\bce tour ~", "this lap ~"),
@@ -235,6 +239,9 @@ _DECIMALE = re.compile(r"(\d),(\d)")
 # La virgule decimale reste une virgule en italien (7,5).
 # ======================================================================
 EXACT_IT = {
+    # aggiornamenti (versione 0.9.27)
+    "Mises à jour : vérification activée": "Aggiornamenti: controllo attivo",
+    "Mises à jour : vérification désactivée": "Aggiornamenti: controllo spento",
     # posizione bloccata (versione 0.9.26)
     "Position verrouillée": "Posizione bloccata",
     "Position libre : glissez pour déplacer": "Posizione libera: trascina per spostare",
@@ -352,6 +359,7 @@ EXACT_IT = {
 }
 
 MOTIFS_IT = [
+    (r"^Nouvelle version ([\d.]+) disponible \(clic droit\)$", r"Nuova versione \1 disponibile (clic destro)"),
     # economie de carburant (version 0.9.25)
     (r" L vs habitude", " L vs solito"),
     (r"\bce tour ~", "questo giro ~"),

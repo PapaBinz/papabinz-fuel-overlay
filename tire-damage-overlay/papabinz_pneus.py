@@ -4,6 +4,7 @@ PapaBinZ Tire/Damage Overlay - Usure et temperature des pneus estimees en temps 
 =================================================================================
 Unofficial tool, not affiliated with iRacing.com Motorsport Simulations, LLC. iRacing is a trademark
 of iRacing.com Motorsport Simulations, LLC; the name is only used to say which simulator the tool works with.
+Version 0.20 (update notice: GitHub, once a day, right-click menu, can be turned off)
 Version 0.19 (damage colour follows the impact force, impact index % on the hit zone, graded downforce loss)
 Version 0.18 (alerts flash 10 s only, then stay in steady colour)
 Version 0.17 (lock position: right-click menu, Lock position; on by default)
@@ -38,6 +39,7 @@ from datetime import datetime
 from incident_devant import DetecteurIncident, DEFAUT_INCIDENT
 from langue_pneus import traduire, traduire_voix
 from serveur_web import ServeurWeb
+from maj import VerifMaj
 from degats import DetecteurDegats, DEFAUT_DEGATS, ZONES
 from lancement_auto import Visibilite, verrou_instance, avertir_deja_ouvert, sortie_sans_console
 from modele_usure import (ModeleUsure, ModeleTemperature, PNEUS, NOMS_FR,
@@ -45,6 +47,7 @@ from modele_usure import (ModeleUsure, ModeleTemperature, PNEUS, NOMS_FR,
                           lire_bandes_temperature)
 
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
+VERSION = "0.20"                       # version 0.20 : sert a l'avis de mise a jour
 F_CONFIG = os.path.join(DOSSIER, "config.json")
 F_CALIB = os.path.join(DOSSIER, "calibrations.json")
 F_JOURNAL = os.path.join(DOSSIER, "journal_calibration.csv")
@@ -442,6 +445,8 @@ class Overlay:
         self.cfg = charger_json(F_CONFIG, None)
         if self.cfg is None:
             raise SystemExit("config.json is missing or invalid.")
+        # version 0.20 : avis de mise a jour (etiquettes tire-v0.x du depot GitHub)
+        self.maj = VerifMaj(VERSION, r"^tire-v(\d+(?:\.\d+)+)$", self.cfg.setdefault("mise_a_jour", {}))
         self.calibs = charger_json(F_CALIB, {})
         self.demo = demo
         if demo:
@@ -579,6 +584,12 @@ class Overlay:
         self.menu.add_separator()
         self.menu.add_command(label="Tablet (web page): on / off", command=self._basculer_web)
         self.menu.add_command(label="Tablet: show the address to type", command=self._adresse_web)
+        self.menu.add_separator()
+        self.var_maj = tk.BooleanVar(self.root, value=bool(self.maj.r.get("actif", True)))   # version 0.20
+        self.menu.add_checkbutton(label="Check for updates (GitHub, once a day)",
+                                  variable=self.var_maj, command=self._basculer_maj)
+        self.menu.add_command(label="Update: open the releases page", command=self.maj.ouvrir_page)
+        self._menu_maj = self.menu.index("end")
         self.menu.add_separator()
         self.menu.add_command(label="Unofficial tool, not affiliated with iRacing (iRacing is a trademark of iRacing.com Motorsport Simulations, LLC)", state="disabled")   # version 0.13
         self.menu.add_command(label="Quit", command=self.quitter)
@@ -852,7 +863,43 @@ class Overlay:
         self.root.after(100, self._boucle)
         self.root.after(350, self._clignoter)
         self.root.after(2000, self._garder_position)          # version 0.17
+        self.root.after(8000, self._debut_maj)                # version 0.20
         self.root.mainloop()
+
+    # ------------------------------------------------------------ mise a jour (version 0.20)
+    def _debut_maj(self):
+        self._annoncer_maj()               # version deja connue (verification d'un autre jour)
+        if self.maj.lancer():
+            self.root.after(1000, self._suivre_maj, 30)
+
+    def _suivre_maj(self, essais):
+        if self.maj.termine():
+            sauver_json(F_CONFIG, self.cfg)
+            self._annoncer_maj()
+        elif essais > 0:
+            self.root.after(1000, self._suivre_maj, essais - 1)
+
+    def _annoncer_maj(self):
+        d = self.maj.disponible()
+        try:
+            self.menu.entryconfig(self._menu_maj, label=(f"Update available: version {d[0]} (open the page)"
+                                                          if d else "Update: open the releases page"))
+        except tk.TclError:
+            pass
+        if d:
+            self._message(f"New version {d[0]} available (right-click)", 8)
+
+    def _basculer_maj(self):
+        self.maj.r["actif"] = not self.maj.r.get("actif", True)
+        self.var_maj.set(self.maj.r["actif"])
+        sauver_json(F_CONFIG, self.cfg)
+        if self.maj.r["actif"]:
+            self._message("Updates: check on", 3)
+            if self.maj.lancer(force=True):
+                self.root.after(1000, self._suivre_maj, 30)
+        else:
+            self._message("Updates: check off", 3)
+            self._annoncer_maj()
 
     DUREE_CLIGNOTE = 10.0                  # version 0.18 : clignote 10 s, puis couleur fixe
 
