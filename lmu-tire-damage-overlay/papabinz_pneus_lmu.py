@@ -2,6 +2,7 @@
 """
 PapaBinZ Tire/Damage Overlay LMU - Usure, temperature et degats en direct (Le Mans Ultimate)
 =================================================================================
+Version LMU 0.2 : affichage et voix en italien (menu Language / Lingua).
 Version LMU 0.1 (16 dec. 2026) : meme overlay que la version iRacing 0.11, mais les donnees
 viennent de la memoire partagee officielle de LMU (source_lmu.py). LMU publie en direct
 l'usure, les temperatures et les degats : plus besoin d'estimer ni de calibrer au puits.
@@ -32,6 +33,7 @@ import tkinter as tk
 from datetime import datetime
 
 from incident_devant import DetecteurIncident, DEFAUT_INCIDENT
+from langue_pneus import traduire, traduire_voix
 from degats import DetecteurDegats, DetecteurDegatsLMU, DEFAUT_DEGATS, ZONES
 from source_lmu import SourceLMU
 from lancement_auto import Visibilite, verrou_instance, avertir_deja_ouvert, sortie_sans_console
@@ -318,6 +320,8 @@ class Sons(threading.Thread):
         self.cfg = cfg
         self.q = queue.Queue()
         self.muet = bool(cfg["sons"].get("muet", False))
+        self.langue = cfg["affichage"].get("langue", "en")      # version LMU 0.2 : en / it
+        self.voix_it = False                                     # une voix italienne est-elle installee ?
         self.fichiers = {}
         os.makedirs(D_SONS, exist_ok=True)
         vols = cfg["sons"]["volumes"]
@@ -343,25 +347,43 @@ class Sons(threading.Thread):
         if not self.muet and self.cfg["sons"]["voix_active"]:
             self.q.put(("voix", texte))
 
+    @staticmethod
+    def _choisir_voix(moteur, langue):
+        """Voix italienne si demandee et installee, sinon anglaise. Retourne True si italienne."""
+        voix = moteur.getProperty("voices")
+        if langue == "it":
+            for v in voix:
+                nom = (v.name + " " + v.id + " " + str(v.languages)).lower()
+                if "it_" in nom or "it-" in nom or "italian" in nom or "italiano" in nom \
+                        or "elsa" in nom or "cosimo" in nom:
+                    moteur.setProperty("voice", v.id)
+                    return True
+        for v in voix:
+            nom = (v.name + " " + v.id + " " + str(v.languages)).lower()
+            if "en_" in nom or "en-" in nom or "english" in nom or "zira" in nom or "david" in nom:
+                moteur.setProperty("voice", v.id)
+                break
+        return False
+
     def run(self):
         moteur = None
         if self.cfg["sons"]["voix_active"]:
             try:
                 import pyttsx3
                 moteur = pyttsx3.init()
-                for v in moteur.getProperty("voices"):
-                    nom = (v.name + " " + v.id + " " + str(v.languages)).lower()
-                    if "en_" in nom or "en-" in nom or "english" in nom or "zira" in nom or "david" in nom:
-                        moteur.setProperty("voice", v.id)
-                        break
+                self.voix_it = self._choisir_voix(moteur, self.langue)
                 moteur.setProperty("rate", self.cfg["sons"]["vitesse_voix"])
                 moteur.setProperty("volume", self.cfg["sons"]["volume_voix"])
             except Exception as e:
                 print("Voix indisponible :", e)
                 moteur = None
+        langue_moteur = self.langue
         while True:
             genre, val = self.q.get()
             try:
+                if moteur and self.langue != langue_moteur:      # langue changee dans le menu
+                    langue_moteur = self.langue
+                    self.voix_it = self._choisir_voix(moteur, langue_moteur)
                 if genre == "bip":
                     chemin = self.fichiers.get(val)
                     if WINDOWS and chemin:
@@ -370,6 +392,8 @@ class Sons(threading.Thread):
                     else:
                         print(f"[BIP {val}]")
                 elif genre == "voix":
+                    if self.voix_it and self.langue == "it":
+                        val = traduire_voix(val)
                     if moteur:
                         moteur.say(val)
                         moteur.runAndWait()
@@ -452,6 +476,7 @@ class Overlay:
         self.echelle = a["echelle"]
         self.mode = a.get("mode", "detaille")
         self.alpha = a.get("opacite", 0.9)
+        self.langue = a.get("langue", "en") if a.get("langue") in ("en", "it") else "en"
         self.root = tk.Tk()
         self.root.title("PapaBinZ Tire/Damage Overlay LMU")
         self.root.overrideredirect(True)
@@ -463,6 +488,14 @@ class Overlay:
         self.root.geometry(f"+{a['x']}+{a['y']}")
         self.canvas = tk.Canvas(self.root, bg=self.FOND, highlightthickness=0)
         self.canvas.pack(fill="both", expand=True)
+        # version LMU 0.2 : chaque texte est traduit juste avant d'etre dessine (les calculs ne changent pas)
+        dessiner_texte = self.canvas.create_text
+
+        def create_text_traduit(*args, **kw):
+            if "text" in kw:
+                kw["text"] = traduire(kw["text"], self.langue)
+            return dessiner_texte(*args, **kw)
+        self.canvas.create_text = create_text_traduit
         self.canvas.bind("<ButtonPress-1>", self._debut_glisser)
         self.canvas.bind("<B1-Motion>", self._glisser)
         self.canvas.bind("<ButtonRelease-1>",
@@ -473,6 +506,10 @@ class Overlay:
         self.canvas.bind("<Button-5>", lambda e: self._zoom(-0.1))
         self.menu = tk.Menu(self.root, tearoff=0)
         self.menu.add_command(label="Compact / detailed view", command=self._basculer_mode)
+        langue = tk.Menu(self.menu, tearoff=0)
+        langue.add_command(label="English", command=lambda: self._choisir_langue("en"))
+        langue.add_command(label="Italiano", command=lambda: self._choisir_langue("it"))
+        self.menu.add_cascade(label="Language / Lingua", menu=langue)
         taille = tk.Menu(self.menu, tearoff=0)
         for nom, v in (("Very small (50 %)", 0.5), ("Small (70 %)", 0.7), ("Medium (85 %)", 0.85),
                        ("Normal (100 %)", 1.0), ("Large (120 %)", 1.2), ("Very large (150 %)", 1.5)):
@@ -545,7 +582,15 @@ class Overlay:
         self.cfg["affichage"]["echelle"] = round(self.echelle, 2)
         self.cfg["affichage"]["mode"] = self.mode
         self.cfg["affichage"]["opacite"] = self.alpha
+        self.cfg["affichage"]["langue"] = self.langue
         sauver_json(F_CONFIG, self.cfg)
+
+    def _choisir_langue(self, langue):
+        """Version LMU 0.2 : affichage et voix en anglais ou en italien. Le menu reste en anglais."""
+        self.langue = langue
+        self.sons.langue = langue
+        self._sauver_position()
+        self._message("Lingua: italiano" if langue == "it" else "Language: English", 3)
 
     def _molette(self, e):
         self._zoom(0.1 if e.delta > 0 else -0.1)

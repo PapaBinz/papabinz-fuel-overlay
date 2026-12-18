@@ -1,8 +1,12 @@
-# PapaBinZ Tire/Damage Overlay for Le Mans Ultimate (LMU 0.1)
+# PapaBinZ Tire/Damage Overlay for Le Mans Ultimate (LMU 0.2)
+
+**New in LMU 0.2:** Italian display and voice. Right-click > "Language / Lingua" > Italiano. Voice alerts are spoken in Italian if a Windows Italian voice (for example Elsa or Cosimo) is installed; otherwise they stay in English. The right-click menu itself stays in English. Nothing else changes: unzip the new version over the old folder.
+
+![Italian display in LMU 0.2 (demo)](screenshots/italian.png)
 
 The same panel as the [iRacing Tire/Damage Overlay 0.11](../tire-damage-overlay) (top view of the car, tyres drawn as gauges, impact zones, downforce loss, INCIDENT AHEAD warning), rebuilt for **Le Mans Ultimate**.
 
-Version LMU 0.1 has only been tested in demo mode so far.
+Versions LMU 0.1 and 0.2 have only been tested in demo mode so far.
 
 ![Demo: incident ahead, rear-left hit, rear downforce loss, fresh tyres after the stop](screenshots/demo.png)
 
