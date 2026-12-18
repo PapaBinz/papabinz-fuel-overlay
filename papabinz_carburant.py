@@ -41,9 +41,10 @@ from langue import traduire
 from incident_devant import DetecteurIncident, DEFAUT_INCIDENT
 from stream_deck import RaccourcisStreamDeck, TOUCHES_DEFAUT, PLAN as PLAN_DECK, ACTIONS as ACTIONS_DECK
 from pneus_deck import CommandesPneus
+from economie import Economie
 from serveur_web import ServeurWeb
 
-VERSION = "0.9.24"
+VERSION = "0.9.25"
 NOTICE = "Outil non officiel, non affilié à iRacing (iRacing est une marque d'iRacing.com Motorsport Simulations, LLC)"
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 F_CONFIG = os.path.join(DOSSIER, "config.json")
@@ -321,7 +322,11 @@ class SourceDemo:
             return True
         self.temps_dans_tour += dt
         avance = dt / self.duree_tour
-        self.fuel = max(self.fuel - self.conso_tour * avance, 0.0)
+        # version 0.9.25 : conso plus forte dans les lignes droites (pas la meme partout sur le tour),
+        # et un pilote qui leve le pied (environ -6 %) quand la fleche ECO est montree
+        profil = 1.0 + 0.35 * math.sin(2 * math.pi * self.pct)
+        eco = 0.94 if getattr(self, "economie", False) and not self.jaune else 1.0
+        self.fuel = max(self.fuel - self.conso_tour * avance * profil * eco, 0.0)
         self.pct += avance
         if self.tour_de_puits and not self.arret_fini and self.pct >= 0.96:
             self.pct = 0.96
@@ -505,6 +510,9 @@ class Overlay:
         if sd.get("plan") != PLAN_DECK:          # version 0.9.17 : nouveau plan des touches (profil PapaBinZ Puits)
             sd["plan"], sd["touches"] = PLAN_DECK, dict(TOUCHES_DEFAUT)
             self._sauver()
+        for k, v in TOUCHES_DEFAUT.items():       # version 0.9.25 : nouvelles touches (ECO) sans toucher aux autres
+            sd["touches"].setdefault(k, v)
+        self.eco = Economie(self.cfg)              # version 0.9.25 : fleche d'economie en direct
         self.pneus = CommandesPneus(self.src, self.cfg["pneus"])
         self.essai_nz = int(self.cfg["envoi"].get("essai_litres") or 10) or 10   # pour la touche POMPE
         self.deck = RaccourcisStreamDeck(sd["touches"], self._diag) if sd.get("actif", True) else None
@@ -583,6 +591,7 @@ class Overlay:
         self.menu.add_separator()
         self.menu.add_command(label="Fenêtre Pit Exit (sortie des puits) : montrer / cacher",
                               command=lambda: self.trafic.basculer_visible())
+        self._menu_eco(self.menu)
         self.menu.add_separator()
         self.menu.add_command(label="Tablette (page web) : activer / désactiver", command=self._basculer_web)
         self.menu.add_command(label="Tablette : afficher l'adresse à taper", command=self._adresse_web)
@@ -716,6 +725,8 @@ class Overlay:
             self._zoom(-0.1)
         elif nom == "taille_plus":
             self._zoom(0.1)
+        elif nom == "economie":
+            self._basculer_eco()
         elif nom == "langue":
             # Stream Deck : francais -> anglais -> italien -> francais
             self._choisir_langue({"fr": "en", "en": "it"}.get(self.langue, "fr"))
@@ -1159,6 +1170,7 @@ class Overlay:
         if self.cle:
             self.memoires[self.cle] = {}
             self.modele = ModeleCarburant(self.cfg, self.memoires[self.cle])
+            self.eco.changer_memoire(self.memoires[self.cle])
         self._message("Mémoire de consommation effacée")
 
     def _diag(self, texte):
@@ -1261,6 +1273,55 @@ class Overlay:
                 e["depart"] = T(e["depart"])
         self.web.publier(e)
 
+    # ------------------------------------------------ economie de carburant (version 0.9.25)
+    def _menu_eco(self, menu, commande=None):
+        commande = commande or (lambda f, *a: f(*a))
+        menu.add_command(label="Fuel saving : flèche en direct oui / non (Stream Deck Ctrl+F13)",
+                         command=lambda: commande(self._basculer_eco))
+        mode = tk.Menu(menu, tearoff=0)
+        mode.add_command(label="Manuel : seulement avec la touche ou ce menu",
+                         command=lambda: commande(self._mode_eco, "manuel"))
+        mode.add_command(label="Automatique : aussi quand économiser évite le dernier arrêt",
+                         command=lambda: commande(self._mode_eco, "auto"))
+        menu.add_cascade(label="Fuel saving : mode", menu=mode)
+
+    def _basculer_eco(self):
+        actif = self.eco.basculer()
+        self._sauver()
+        self._message("Économie : flèche affichée" if actif else "Économie : flèche cachée", 3)
+
+    def _mode_eco(self, mode):
+        self.eco.changer_mode(mode)
+        self._sauver()
+        self._message("Économie : mode manuel" if mode == "manuel" else "Économie : automatique en fin de course", 4)
+
+    def _eco_visible(self):
+        return bool(self.connecte and self.modele and self.eco.visible(self.calc, self.marge))
+
+    def _textes_eco(self):
+        """(fleche, couleur, ligne 1, ligne 2, texte de la cible, couleur de la cible, ligne courte)."""
+        d = self.calc
+        e = self.eco.etat(d.get("fuel"), d.get("pct") or 0.0, d, self.marge, self._eco_visible())
+        if e["ecart"] is None:
+            l1 = "mesure au prochain tour" if not self.eco.valide else "début du tour : mesure en cours"
+            l2 = ""
+        else:
+            sg = "-" if e["ecart"] < 0 else "+"
+            l1 = f"{sg}{fmt(abs(e['ecart']), 2)} L vs habitude"
+            l2 = f"ce tour ~{fmt(e['tour'], 2)} L"
+        if e["cible"] is None:
+            ct, cc = "", self.GRIS
+        elif e.get("hors"):
+            ct, cc = "un arrêt reste nécessaire", self.GRIS
+        elif e["suffisant"] or (e["besoin"] is not None and e["besoin"] <= 0):
+            ct, cc = "déjà assez pour finir", "#2ecc71"
+        else:
+            ct, cc = f"cible {fmt(e['cible'], 2)} L/tour", self.TEXTE
+        if not e["courbe"] and e["ecart"] is not None:
+            l2 = (l2 + " · " if l2 else "") + "apprentissage"
+        court = " · ".join(x for x in (l1 if e["ecart"] is not None else "", ct) if x) or l1
+        return e["fleche"], e["coul"], l1, l2, ct, cc, court
+
     def _web_trafic(self, T):
         """Fenetre Pit Exit pour la tablette : memes textes que _lignes_rivaux et la case Arret
         (lecture seulement, rien de nouveau n'est calcule)."""
@@ -1297,7 +1358,10 @@ class Overlay:
         return {"titre": T("COMPÉTITEURS À VOTRE SORTIE DES PUITS"), "attente": T(attente) if attente else "",
                 "lignes": lignes, "arret_lbl": T("Arrêt"), "case": T(case) if case else "",
                 "info": T(info), "mesures": T(mesures) if mesures else "",
-                "contour": self._couleur_contour() or ""}
+                "contour": self._couleur_contour() or "",
+                "eco": (dict(zip(("fleche", "coul", "l1", "l2", "cible", "ccoul"),
+                                 [T(x) if i in (2, 3, 4) else x for i, x in enumerate(self._textes_eco()[:6])]),
+                             titre=T("ÉCONOMIE")) if self._eco_visible() else None)}
 
     def quitter(self):
         self.web.arreter()
@@ -1374,6 +1438,7 @@ class Overlay:
             self.cle, self.voiture, self.piste = cle, voiture, piste
             self.memoires.setdefault(cle, {})
             self.modele = ModeleCarburant(self.cfg, self.memoires[cle])
+            self.eco.changer_memoire(self.memoires[cle])
             mp = self.puits.setdefault(cle, {})
             if self.demo and not mp:
                 mp.update(entree=0.9, sortie=0.0, source_entree="moi", source_sortie="moi")
@@ -1411,6 +1476,7 @@ class Overlay:
             self.session_num = num
             self.modele.fuel_debut = None
             self.modele.marquer_invalide("nouvelle séance")
+            self.eco.invalider()
             self.dernier_lc = None
             self.tours_fictifs = 0
             self.fuel_setup = fuel if sur_piste else None
@@ -1427,20 +1493,30 @@ class Overlay:
         # 1) passage de la ligne d'abord : ce qui arrive ensuite appartient au nouveau tour.
         #    Le temps du tour arrive un instant apres : on attend 1 s pour le lire.
         if self.dernier_lc is not None and lc > self.dernier_lc:
-            self.attente_ligne = (self.modele.fermer_tour(fuel), maint, lc)
+            etat_tour = self.modele.fermer_tour(fuel)
+            self.attente_ligne = (etat_tour, maint, lc)
+            self.eco.nouveau_tour(fuel, self.eco.valide and not etat_tour[1],
+                                  (etat_tour[0] - fuel) if etat_tour[0] is not None else None)
         elif self.dernier_lc is not None and lc < self.dernier_lc:
             self.modele.fuel_debut = fuel
             self.modele.marquer_invalide("remise à zéro")
+            self.eco.invalider()
         self.dernier_lc = lc
 
         # 2) evenements du tour en cours
         if self.dernier_fuel is not None and fuel > self.dernier_fuel + 0.05:   # le carburant ne monte qu'au puits
             self.modele.ravitaillement(fuel)
+            self.eco.invalider()
         self.dernier_fuel = fuel
         if sur_pitroad:
             self.modele.marquer_invalide("puits")
+            self.eco.invalider()
         if flags & CAUTION:
             self.modele.marquer_invalide("drapeau jaune")
+            self.eco.invalider()
+        self.eco.suivre(fuel, pct)
+        if self.demo:
+            self.src.economie = self._eco_visible()     # la demo simule un pilote qui leve le pied
         if self.modele.fuel_debut is None:
             self.modele.fuel_debut = fuel
 
@@ -2497,6 +2573,8 @@ class FenetreTrafic:
 
     def __init__(self, app):
         self.app = app
+        self.TAILLES = dict(FenetreTrafic.TAILLES)     # version 0.9.25 : plus haute quand la fleche ECO est montree
+        self.eco_montree = False
         a = app.cfg["affichage_trafic"]
         self.echelle = float(a.get("echelle", 1.0))
         self.mode = a.get("mode", "detaille") if a.get("mode") in self.TAILLES else "detaille"
@@ -2566,6 +2644,8 @@ class FenetreTrafic:
         m.add_command(label="Sortie des puits : votre classe / toutes les classes",
                       command=lambda: self._commande(app._basculer_classe))
         m.add_separator()
+        app._menu_eco(m, commande=self._commande)
+        m.add_separator()
         m.add_command(label="Cacher cette fenêtre (menu du Fuel pour la remontrer)",
                       command=self.basculer_visible)
         m.add_command(label=NOTICE, state="disabled")       # version 0.9.21
@@ -2632,9 +2712,38 @@ class FenetreTrafic:
             except tk.TclError:
                 pass
 
+    ECO_EN_PLUS = {"detaille": 28, "compact": 26, "banderole": 0}
+
+    def _ajuster_eco(self):
+        """Fleche ECO montree ou cachee : la fenetre grandit ou revient a sa taille."""
+        voir = self.app._eco_visible() and self.app.cfg["sortie_puits"].get("actif", True)
+        if voir != self.eco_montree:
+            self.eco_montree = voir
+            for k, (w, h) in FenetreTrafic.TAILLES.items():
+                self.TAILLES[k] = (w, h + (self.ECO_EN_PLUS[k] if voir else 0))
+            self._redimensionner()
+        return voir
+
+    def _ligne_eco(self, x1, y, x2, f, compact=False):
+        """Fleche en direct : ▼ vert / jaune = vous economisez, ▲ orange = plus que d'habitude."""
+        c, s = self.canvas, self.echelle
+        fleche, coul, l1, l2, ct, cc, court = self.app._textes_eco()
+        c.create_text((x1 + 11) * s, (y + 11) * s, text=fleche, fill=coul,
+                      font=(POLICE, int((17 if compact else 20) * s), "bold"))
+        if compact:
+            c.create_text((x1 + 26) * s, (y + 5) * s, anchor="w", text="ÉCONOMIE", fill=self.GRIS, font=f(7))
+            c.create_text((x1 + 26) * s, (y + 17) * s, anchor="w", text=court, fill=coul if l2 else self.GRIS, font=f(8))
+            return
+        c.create_text((x1 + 28) * s, (y + 5) * s, anchor="w", text="ÉCONOMIE", fill=self.GRIS, font=f(7))
+        c.create_text((x1 + 28) * s, (y + 18) * s, anchor="w", text=l1 + (f" · {l2}" if l2 else ""),
+                      fill=coul if l2 else self.GRIS, font=f(9))
+        if ct:
+            c.create_text(x2 * s, (y + 5) * s, anchor="e", text=ct, fill=cc, font=f(8))
+
     def _dessiner_contenu(self):
         app = self.app
         c, s = self.canvas, self.echelle
+        self._ajuster_eco()
         c.delete("all")
         self.boutons = []
         compact = self.mode == "compact"
@@ -2697,8 +2806,13 @@ class FenetreTrafic:
         c.create_line(10 * s, 126 * s, self.W - 10 * s, 126 * s, fill=self.TRAIT)
         c.create_text(14 * s, 146 * s, anchor="w", text="Arrêt", fill=self.GRIS, font=f(9))
         self._dessiner_case_arret(56, 134, 112, 158, 120, 146, f)
+        yb = 176
+        if self.eco_montree:
+            c.create_line(10 * s, 164 * s, self.W - 10 * s, 164 * s, fill=self.TRAIT)
+            self._ligne_eco(10, 168, W - 14, f)
+            yb += self.ECO_EN_PLUS["detaille"]
         txt, coul = self._texte_bas(f"{self.app.voiture} · {self.app.piste}"[:60])
-        c.create_text(14 * s, 176 * s, anchor="w", text=txt, fill=coul, font=f(8, False))
+        c.create_text(14 * s, yb * s, anchor="w", text=txt, fill=coul, font=f(8, False))
 
     def _dessiner_compact(self):
         c, s = self.canvas, self.echelle
@@ -2738,9 +2852,13 @@ class FenetreTrafic:
                     elif cote == "derriere" and e > 0:
                         coul = "#ff8c1a"
                 c.create_text((W - 10) * s, yy, anchor="e", text=txt, fill=coul, font=f(9))
+        yb = 126
+        if self.eco_montree:
+            self._ligne_eco(4, 120, W - 8, f, compact=True)
+            yb += self.ECO_EN_PLUS["compact"]
         msg, coul = self._texte_bas("")
         if msg:
-            c.create_text(10 * s, 126 * s, anchor="w", text=msg[:34], fill=coul, font=f(7))
+            c.create_text(10 * s, yb * s, anchor="w", text=msg[:34], fill=coul, font=f(7))
 
     def _dessiner_banderole(self):
         c, s = self.canvas, self.echelle
@@ -2750,6 +2868,10 @@ class FenetreTrafic:
             c.create_text(290 * s, 15 * s, anchor="w", text=txt,
                           fill="#111" if self.app.demo and coul != self.CYAN else coul, font=f(8, False))
         self._bande(12, 38, 380, 62, f)
+        if self.eco_montree:          # version 0.9.25 : entre la bande et la case Arret
+            fleche, coul, _l1, _l2, _ct, _cc, court = self.app._textes_eco()
+            c.create_text(22 * s, 77 * s, text=fleche, fill=coul, font=(POLICE, int(14 * s), "bold"))
+            c.create_text(34 * s, 77 * s, anchor="w", text=court, fill=coul if _l2 else self.GRIS, font=f(9))
         c.create_text(14 * s, 103 * s, anchor="w", text="Arrêt", fill=self.GRIS, font=f(9))
         self._dessiner_case_arret(54, 92, 110, 114, 118, 103, f)
         c.create_line(392 * s, 36 * s, 392 * s, 118 * s, fill=self.TRAIT)

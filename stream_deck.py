@@ -65,6 +65,8 @@ ACTIONS = [
     ("taille_moins", "", "TAILLE\n-", "Texte plus petit"),
     ("taille_plus", "", "TAILLE\n+", "Texte plus grand"),
     ("langue", "", "FR EN IT", "Changer la langue (français, anglais, italien)"),
+    # version 0.9.25 : fleche d'economie de carburant (Ctrl : libre sur presque tous les claviers avec F13)
+    ("economie", "Ctrl+F13", "FUEL\nSAVING", "Fuel saving : flèche en direct oui / non"),
 ]
 
 TOUCHES_DEFAUT = {nom: touche for nom, touche, _t, _d in ACTIONS}

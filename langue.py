@@ -12,6 +12,16 @@ Le menu du clic droit reste en francais.
 import re
 
 EXACT = {
+    # economie de carburant (version 0.9.25)
+    "ÉCONOMIE": "FUEL SAVING",
+    "mesure au prochain tour": "measuring from the next lap",
+    "début du tour : mesure en cours": "start of lap: measuring",
+    "déjà assez pour finir": "already enough to finish",
+    "un arrêt reste nécessaire": "a stop is still needed",
+    "Économie : flèche affichée": "Fuel saving: arrow shown",
+    "Économie : flèche cachée": "Fuel saving: arrow hidden",
+    "Économie : mode manuel": "Fuel saving: manual mode",
+    "Économie : automatique en fin de course": "Fuel saving: automatic near the finish",
     # Stream Deck (version 0.9.15)
     "Affichage détaillé": "Detailed display",
     "Affichage compact": "Compact display",
@@ -125,6 +135,13 @@ EXACT = {
 
 # (motif, remplacement), appliques dans l'ordre sur le texte entier
 MOTIFS = [
+    # economie de carburant (version 0.9.25)
+    (r" L vs habitude", " L vs usual"),
+    (r"\bce tour ~", "this lap ~"),
+    (r"\bcible (\S+) L/tour", r"target \1 L/lap"),
+    (r"\bapprentissage\b", "learning"),
+    (r"déjà assez pour finir", "already enough to finish"),
+    (r"un arrêt reste nécessaire", "a stop is still needed"),
     # bas du panneau et nom de la piste
     (r"^Marge en tours · alerte en tours", "Margin in laps · alert in laps"),
     (r"\(DÉMO\)", "(DEMO)"),
@@ -214,6 +231,16 @@ _DECIMALE = re.compile(r"(\d),(\d)")
 # La virgule decimale reste une virgule en italien (7,5).
 # ======================================================================
 EXACT_IT = {
+    # economie de carburant (version 0.9.25)
+    "ÉCONOMIE": "RISPARMIO",
+    "mesure au prochain tour": "misura dal prossimo giro",
+    "début du tour : mesure en cours": "inizio giro: misura in corso",
+    "déjà assez pour finir": "già abbastanza per finire",
+    "un arrêt reste nécessaire": "serve ancora una sosta",
+    "Économie : flèche affichée": "Risparmio: freccia mostrata",
+    "Économie : flèche cachée": "Risparmio: freccia nascosta",
+    "Économie : mode manuel": "Risparmio: modalità manuale",
+    "Économie : automatique en fin de course": "Risparmio: automatico a fine gara",
     "Affichage détaillé": "Vista dettagliata",
     "Affichage compact": "Vista compatta",
     "Affichage banderole": "Vista a banner",
@@ -317,6 +344,13 @@ EXACT_IT = {
 }
 
 MOTIFS_IT = [
+    # economie de carburant (version 0.9.25)
+    (r" L vs habitude", " L vs solito"),
+    (r"\bce tour ~", "questo giro ~"),
+    (r"\bcible (\S+) L/tour", r"obiettivo \1 L/giro"),
+    (r"\bapprentissage\b", "apprendimento"),
+    (r"déjà assez pour finir", "già abbastanza per finire"),
+    (r"un arrêt reste nécessaire", "serve ancora una sosta"),
     (r"^Marge en tours · alerte en tours", "Scorta in giri · avviso in giri"),
     (r"\(DÉMO\)", "(DEMO)"),
     (r"^calcul (\d+) L · correction ([+-]\d+) L$", r"calcolo \1 L · correzione \2 L"),
