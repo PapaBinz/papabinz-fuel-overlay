@@ -2,6 +2,7 @@
 """
 Outil non officiel, non affilie a iRacing.com Motorsport Simulations, LLC. iRacing est une marque
 d'iRacing.com Motorsport Simulations, LLC ; le nom sert seulement a dire avec quel simulateur l'outil fonctionne.
+Version 0.9.26 : position verrouillée (Fuel et Pit Exit restent à leur place, menu du clic droit).
 Version 0.9.23 : page web pour tablette (menu « Tablette »), lecture seulement.
 Version 0.9.22 : affichage en italien (menu Langue / Language / Lingua).
 Version 0.9.21 : « pour iRacing » dans la barre du haut, notice de non-affiliation dans le menu.
@@ -44,7 +45,7 @@ from pneus_deck import CommandesPneus
 from economie import Economie
 from serveur_web import ServeurWeb
 
-VERSION = "0.9.25"
+VERSION = "0.9.26"
 NOTICE = "Outil non officiel, non affilié à iRacing (iRacing est une marque d'iRacing.com Motorsport Simulations, LLC)"
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 F_CONFIG = os.path.join(DOSSIER, "config.json")
@@ -535,6 +536,7 @@ class Overlay:
         self.langue = a.get("langue", "fr") if a.get("langue") in ("fr", "en", "it") else "fr"
         self.root = tk.Tk()
         self.root.title("PapaBinZ Fuel Overlay")
+        self.var_verrou = tk.BooleanVar(self.root, value=self._verrouillee())   # version 0.9.26
         self.root.overrideredirect(True)
         self.root.attributes("-topmost", True)
         try:
@@ -589,6 +591,9 @@ class Overlay:
         self.menu.add_command(label="Effacer la mémoire de consommation (voiture + piste)",
                               command=self._effacer_memoire)
         self.menu.add_separator()
+        # version 0.9.26 : position verrouillee (Fuel et Pit Exit), cochee par defaut
+        self.menu.add_checkbutton(label="Position verrouillée (les fenêtres restent à leur place)",
+                                  variable=self.var_verrou, command=self._basculer_verrou)
         self.menu.add_command(label="Fenêtre Pit Exit (sortie des puits) : montrer / cacher",
                               command=lambda: self.trafic.basculer_visible())
         self._menu_eco(self.menu)
@@ -608,6 +613,44 @@ class Overlay:
     def _aff(self):
         """Section de config.json de cette fenetre (version 0.9.20 : chaque fenetre a la sienne)."""
         return self.cfg["affichage"]
+
+    # ------------------------------------------------------------ position verrouillee (version 0.9.26)
+    def _verrouillee(self):
+        """Un seul reglage pour Fuel et Pit Exit, verrouille par defaut."""
+        return bool(self.cfg["affichage"].get("verrou", True))
+
+    def _basculer_verrou(self):
+        app = getattr(self, "app", self)
+        if not app._verrouillee():
+            # on verrouille : la place actuelle des deux fenetres devient la place a garder
+            app.cfg["affichage"]["x"], app.cfg["affichage"]["y"] = app.root.winfo_x(), app.root.winfo_y()
+            if app.trafic.montree:
+                t = app.trafic._aff()
+                t["x"], t["y"] = app.trafic.root.winfo_x(), app.trafic.root.winfo_y()
+            app.cfg["affichage"]["verrou"] = True
+            texte = "Position verrouillée"
+        else:
+            app.cfg["affichage"]["verrou"] = False
+            texte = "Position libre : glissez pour déplacer"
+        app.var_verrou.set(app._verrouillee())
+        sauver_json(F_CONFIG, app.cfg)
+        self._message(texte, 3)
+
+    def _garder_position(self):
+        """Toutes les 2 s : si Windows ou iRacing a deplace la fenetre, elle revient a sa place
+        et reste au premier plan. Seulement la fenetre de l'overlay : rien n'est envoye a iRacing."""
+        try:
+            if self._verrouillee() and self.root.winfo_viewable():
+                a = self._aff()
+                x, y = a.get("x"), a.get("y")
+                if x is not None and y is not None and (self.root.winfo_x(), self.root.winfo_y()) != (x, y):
+                    self.root.geometry(f"+{x}+{y}")
+                    self.root.update_idletasks()
+                    self.root.lift()
+                self.root.attributes("-topmost", True)
+        except tk.TclError:
+            pass
+        self.root.after(2000, self._garder_position)
 
     def _largeur(self):
         """Facteur de largeur du mode actuel (1,0 = largeur juste pour le texte)."""
@@ -793,6 +836,7 @@ class Overlay:
     def _debut_glisser(self, e):
         self._dx, self._dy = e.x, e.y
         self._sur_bouton = False
+        self._bloque = False
         self._coin = None
         if self._sur_coin(e.x, e.y):
             # coin (version 0.9.6) : etire la boite comme une fenetre Windows.
@@ -805,6 +849,8 @@ class Overlay:
                 self._sur_bouton = True
                 action()
                 return
+        if self._verrouillee():
+            self._bloque = True                 # version 0.9.26 : position verrouillee
 
     def _glisser(self, e):
         if getattr(self, "_sur_bouton", False):
@@ -820,6 +866,11 @@ class Overlay:
                 self._redimensionner()
                 self._dessiner()
             return
+        if getattr(self, "_bloque", False):
+            if abs(e.x - self._dx) + abs(e.y - self._dy) > 12 and not getattr(self, "_averti", False):
+                self._averti = True
+                self._message("Position verrouillée : clic droit pour la libérer", 3)
+            return
         x = self.root.winfo_x() + e.x - self._dx
         y = self.root.winfo_y() + e.y - self._dy
         self.root.geometry(f"+{x}+{y}")
@@ -830,6 +881,7 @@ class Overlay:
             self._sauver()
             self._message(f"Hauteur {int(round(self.fy * 100))} % · largeur {int(round(self.fx * 100))} %", 2)
             return
+        self._averti = False
         if not getattr(self, "_sur_bouton", False):
             self._sauver()
 
@@ -845,7 +897,8 @@ class Overlay:
 
     def _sauver(self):
         a = self.cfg["affichage"]
-        a["x"], a["y"] = self.root.winfo_x(), self.root.winfo_y()
+        if not self._verrouillee():             # version 0.9.26 : verrouillee, la place ne change pas
+            a["x"], a["y"] = self.root.winfo_x(), self.root.winfo_y()
         a["echelle"], a["mode"], a["opacite"] = round(self.echelle, 2), self.mode, self.alpha
         a["langue"] = self.langue
         r = self.cfg["reglages"]
@@ -1377,6 +1430,8 @@ class Overlay:
     def demarrer(self):
         self.root.after(100, self._boucle)
         self.root.after(350, self._clignoter)
+        self.root.after(2000, self._garder_position)          # version 0.9.26
+        self.root.after(2100, self.trafic._garder_position)
         self.root.mainloop()
 
     def _clignoter(self):
@@ -2557,6 +2612,8 @@ class FenetreTrafic:
     _debut_glisser = Overlay._debut_glisser
     _glisser = Overlay._glisser
     _relacher = Overlay._relacher
+    _basculer_verrou = Overlay._basculer_verrou
+    _garder_position = Overlay._garder_position
     _curseur = Overlay._curseur
     _molette = Overlay._molette
     _zoom = Overlay._zoom
@@ -2646,6 +2703,8 @@ class FenetreTrafic:
         m.add_separator()
         app._menu_eco(m, commande=self._commande)
         m.add_separator()
+        m.add_checkbutton(label="Position verrouillée (les fenêtres restent à leur place)",
+                          variable=app.var_verrou, command=self._basculer_verrou)
         m.add_command(label="Cacher cette fenêtre (menu du Fuel pour la remontrer)",
                       command=self.basculer_visible)
         m.add_command(label=NOTICE, state="disabled")       # version 0.9.21
@@ -2671,7 +2730,7 @@ class FenetreTrafic:
 
     def _sauver(self):
         a = self._aff()
-        if self.montree:
+        if self.montree and not self._verrouillee():
             a["x"], a["y"] = self.root.winfo_x(), self.root.winfo_y()
         a["echelle"], a["mode"], a["opacite"] = round(self.echelle, 2), self.mode, self.alpha
         a["visible"] = self.voulue
@@ -2697,7 +2756,7 @@ class FenetreTrafic:
         elif not doit and self.montree:
             if self.voulue:
                 self._sauver()
-            else:
+            elif not self._verrouillee():
                 a = self._aff()
                 a["x"], a["y"] = self.root.winfo_x(), self.root.winfo_y()
             self.root.withdraw()

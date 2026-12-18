@@ -312,7 +312,7 @@ function pneus(e) {
     const d = e.pneus[p]; if (!d) continue;
     $(`t${p}n`).textContent = d.nom;
     const pc = $(`t${p}p`); pc.textContent = d.pct + "%"; couleur(pc, d.niv ? d.coul : "#e9edf1");
-    pc.classList.toggle("clign", d.niv === 3);
+    pc.classList.toggle("clign", d.clign !== undefined ? d.clign : d.niv === 3);   // 10 s puis fixe
     const j = $(`t${p}j`); j.style.width = Math.max(0, Math.min(100, d.pct)) + "%"; j.style.background = d.coul;
     $(`t${p}t`).textContent = d.temp; couleur($(`t${p}t`), d.coul_temp);
     d.bandes.forEach((c, k) => $(`t${p}b${k}`).style.background = c);
@@ -323,7 +323,7 @@ function pneus(e) {
   }
   const pr = $("pPerte");
   if (e.perte) {
-    pr.classList.remove("cache"); pr.classList.add("clign");
+    pr.classList.remove("cache"); pr.classList.toggle("clign", e.perte_clign !== undefined ? e.perte_clign : true);
     pr.innerHTML = ""; pr.append(e.perte);
     if (e.degats) { const sm = document.createElement("small"); sm.textContent = e.degats[0]; pr.append(sm); }
   } else pr.classList.add("cache");

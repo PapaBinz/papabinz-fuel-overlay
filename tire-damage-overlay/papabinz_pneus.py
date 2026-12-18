@@ -4,6 +4,8 @@ PapaBinZ Tire/Damage Overlay - Usure et temperature des pneus estimees en temps 
 =================================================================================
 Unofficial tool, not affiliated with iRacing.com Motorsport Simulations, LLC. iRacing is a trademark
 of iRacing.com Motorsport Simulations, LLC; the name is only used to say which simulator the tool works with.
+Version 0.18 (alerts flash 10 s only, then stay in steady colour)
+Version 0.17 (lock position: right-click menu, Lock position; on by default)
 Version 0.16 (French display and voice: right-click menu, Language / Lingua / Langue)
 Version 0.15 (tablet web page: right-click menu, Tablet; read only)
 Version 0.14 (Italian display and voice: right-click menu, Language / Lingua)
@@ -480,6 +482,7 @@ class Overlay:
         self.flash_glisse = {p: ("", 0.0) for p in PNEUS}
         self.message = ("", 0.0)
         self.clignote = False
+        self._clign_t = {}                 # version 0.18 : debut du clignotement de chaque alerte
         # temperature
         self.temp = None
         self.etat_temp = {p: 1 for p in PNEUS}        # 0 froid, 1 correct, 2 surchauffe
@@ -514,6 +517,7 @@ class Overlay:
         self.langue = a.get("langue", "en") if a.get("langue") in ("en", "it", "fr") else "en"
         self.root = tk.Tk()
         self.root.title("PapaBinZ Tire/Damage Overlay")
+        self.var_verrou = tk.BooleanVar(self.root, value=bool(a.get("verrou", True)))   # version 0.17
         self.root.overrideredirect(True)
         self.root.attributes("-topmost", True)
         try:
@@ -557,6 +561,8 @@ class Overlay:
         for cle, nom in self.CATEGORIES.items():
             silh.add_command(label=nom, command=lambda cle=cle: self._choisir_silhouette(cle))
         self.menu.add_cascade(label="Car outline", menu=silh)
+        self.menu.add_checkbutton(label="Lock position (stays in place when iRacing opens)",
+                                  variable=self.var_verrou, command=self._basculer_verrou)   # version 0.17
         self.menu.add_command(label="More transparent", command=lambda: self._opacite(-0.08))
         self.menu.add_command(label="Less transparent", command=lambda: self._opacite(0.08))
         self.menu.add_separator()
@@ -603,6 +609,7 @@ class Overlay:
     def _debut_glisser(self, e):
         self._dx, self._dy = e.x, e.y
         self._sur_bouton = False
+        self._averti = False
         for x1, y1, x2, y2, action in getattr(self, "boutons", []):
             if x1 <= e.x <= x2 and y1 <= e.y <= y2:
                 self._sur_bouton = True
@@ -612,13 +619,52 @@ class Overlay:
     def _glisser(self, e):
         if getattr(self, "_sur_bouton", False):
             return
+        if self._verrouillee():               # version 0.17 : position verrouillee
+            if abs(e.x - self._dx) + abs(e.y - self._dy) > 12 and not self._averti:
+                self._averti = True
+                self._message("Position locked: right-click to unlock", 3)
+            return
         x = self.root.winfo_x() + e.x - self._dx
         y = self.root.winfo_y() + e.y - self._dy
         self.root.geometry(f"+{x}+{y}")
 
+    # ------------------------------------------------------------ position verrouillee (version 0.17)
+    def _verrouillee(self):
+        return bool(self.cfg["affichage"].get("verrou", True))
+
+    def _basculer_verrou(self):
+        a = self.cfg["affichage"]
+        if not self._verrouillee():
+            a["x"], a["y"] = self.root.winfo_x(), self.root.winfo_y()   # la place actuelle est gardee
+            a["verrou"] = True
+            texte = "Position locked"
+        else:
+            a["verrou"] = False
+            texte = "Position unlocked: drag to move"
+        self.var_verrou.set(self._verrouillee())
+        sauver_json(F_CONFIG, self.cfg)
+        self._message(texte, 3)
+
+    def _garder_position(self):
+        """Toutes les 2 s : si Windows ou iRacing a deplace la fenetre, elle revient a sa place
+        et reste au premier plan. Seulement la fenetre de l'overlay : rien n'est envoye a iRacing."""
+        try:
+            if self._verrouillee() and self.root.winfo_viewable():
+                a = self.cfg["affichage"]
+                x, y = a.get("x"), a.get("y")
+                if x is not None and y is not None and (self.root.winfo_x(), self.root.winfo_y()) != (x, y):
+                    self.root.geometry(f"+{x}+{y}")
+                    self.root.update_idletasks()
+                    self.root.lift()
+                self.root.attributes("-topmost", True)
+        except tk.TclError:
+            pass
+        self.root.after(2000, self._garder_position)
+
     def _sauver_position(self):
-        self.cfg["affichage"]["x"] = self.root.winfo_x()
-        self.cfg["affichage"]["y"] = self.root.winfo_y()
+        if not self._verrouillee():
+            self.cfg["affichage"]["x"] = self.root.winfo_x()
+            self.cfg["affichage"]["y"] = self.root.winfo_y()
         self.cfg["affichage"]["echelle"] = round(self.echelle, 2)
         self.cfg["affichage"]["mode"] = self.mode
         self.cfg["affichage"]["opacite"] = self.alpha
@@ -772,7 +818,8 @@ class Overlay:
                             "temp": T(f"{T_:.0f} °C") if T_ is not None else "-- °C", "coul_temp": self._coul_temp(T_),
                             "bandes": bandes, "l1": T(l1), "l2": T(l2), "c1": c1,
                             "chaud": self.etat_temp[p] == 2 and T_ is not None,
-                            "froid": self.etat_temp[p] == 0 and T_ is not None}
+                            "froid": self.etat_temp[p] == 0 and T_ is not None,
+                            "clign": n == 3 and self._clign_actif(("rouge", p))}       # version 0.18
             actif = self.cfg["degats"].get("actif", True)
             perte = self._texte_perte() if actif else None
             dg = self._texte_degats()
@@ -781,6 +828,8 @@ class Overlay:
             tp = self.src.get("TrackTempCrew")
             e.update({
                 "pneus": pneus, "perte": T(perte) if perte else "",
+                "perte_clign": bool(perte) and time.time() - max(v["t"] for v in self.degats.perte.values())
+                < self._duree_clignote(),                                              # version 0.18
                 "degats": [T(dg[0]), dg[1]] if dg else None,
                 "puits": bool(self.dans_puits), "relais": self.modele.tours_relais,
                 "piste_c": T(f"{tp:.0f}°C") if tp is not None else "",
@@ -800,7 +849,22 @@ class Overlay:
     def demarrer(self):
         self.root.after(100, self._boucle)
         self.root.after(350, self._clignoter)
+        self.root.after(2000, self._garder_position)          # version 0.17
         self.root.mainloop()
+
+    DUREE_CLIGNOTE = 10.0                  # version 0.18 : clignote 10 s, puis couleur fixe
+
+    def _clign_actif(self, cle, actif=True):
+        """True pendant les 10 premieres secondes d'une alerte (pneu rouge, surchauffe).
+        Apres, la couleur reste fixe. Une alerte qui revient apres 30 s sans elle clignote de nouveau."""
+        if not actif:
+            return False
+        maint = time.time()
+        t = self._clign_t.get(cle)
+        if t is None or maint - t[1] > 30.0:
+            t = self._clign_t[cle] = [maint, maint]
+        t[1] = maint
+        return maint - t[0] < self.DUREE_CLIGNOTE
 
     def _clignoter(self):
         self.clignote = not self.clignote
@@ -1005,12 +1069,13 @@ class Overlay:
                 "AR": "REAR", "AR D": "REAR R", "D": "RIGHT", "AV D": "FRONT R"}
 
     def _duree_clignote(self):
-        """Version 0.11 : les degats clignotent 15 s au maximum, puis restent allumes fixes."""
-        cl = self.cfg["degats"].get("clignoter_s", 15)
-        return 15.0 if cl <= 0 else min(float(cl), 15.0)
+        """Version 0.11 : les degats clignotent 15 s au maximum, puis restent allumes fixes.
+        Version 0.18 : 10 s au maximum (moins derangeant en course)."""
+        cl = self.cfg["degats"].get("clignoter_s", 10)
+        return self.DUREE_CLIGNOTE if cl <= 0 else min(float(cl), self.DUREE_CLIGNOTE)
 
     def _allume_degat(self, t0):
-        """True = couleur vive. Clignote les 15 premieres secondes apres t0, puis reste vive."""
+        """True = couleur vive. Clignote les 10 premieres secondes apres t0, puis reste vive."""
         if time.time() - t0 < self._duree_clignote():
             return self.clignote
         return True
@@ -1263,14 +1328,16 @@ class Overlay:
         """Couleurs communes aux deux modes."""
         n = self.niveau[p]
         remplissage = self.COULEURS[n]
-        if n == 3 and self.clignote:
+        if n == 3 and self.clignote and self._clign_actif(("rouge", p)):
             remplissage = "#5a1010"
         glisse, fin = self.flash_glisse[p]
         et = self.etat_temp[p] if self._temp_visible(p) else 1
         if maint < fin:
             bord, ep = "#ffffff", 4
         elif et == 2:
-            bord, ep = ("#ff3b3b" if self.clignote else "#ffffff"), 4
+            # version 0.18 : clignote 10 s, puis bord rouge fixe
+            clign = self._clign_actif(("chaud", p))
+            bord, ep = ("#ffffff" if clign and not self.clignote else "#ff3b3b"), 4
         elif et == 0:
             bord, ep = "#3fa9f5", 3
         else:
@@ -1526,7 +1593,7 @@ class Overlay:
             bx = (x - 10) if gauche else (x + tw + 10)
             ancre = "e" if gauche else "w"
             coul = self.COULEURS[n] if n else self.TEXTE
-            if n == 3 and self.clignote:
+            if n == 3 and self.clignote and self._clign_actif(("rouge", p)):
                 coul = "#ffffff"
             c.create_text(bx * s, (y + 14) * s, anchor=ancre, text=f"{est[p]:.0f}%",
                           fill=coul, font=f(26))

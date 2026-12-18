@@ -42,7 +42,7 @@ DEFAUT_DEGATS = {
     "seuil_impact_g": 2.0,       # pic minimum (en plus de l'acceleration normale) pour un impact
     "seuil_moyen_g": 3.5,        # orange a partir de
     "seuil_fort_g": 6.0,         # rouge a partir de
-    "clignoter_s": 15,           # la zone clignote N s apres le choc, puis reste allumee (0 = toujours)
+    "clignoter_s": 10,           # la zone clignote N s apres le choc (10 s au plus), puis reste allumee
     "perte_appui": True,
     "perte_appui_pct": 30,       # part de l'ecrasement aero perdue pour declencher l'alerte
     "vitesse_min_kmh": 130,

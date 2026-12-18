@@ -12,6 +12,10 @@ Le menu du clic droit reste en francais.
 import re
 
 EXACT = {
+    # position verrouillee (version 0.9.26)
+    "Position verrouillée": "Position locked",
+    "Position libre : glissez pour déplacer": "Position unlocked: drag to move",
+    "Position verrouillée : clic droit pour la libérer": "Position locked: right-click to unlock",
     # economie de carburant (version 0.9.25)
     "ÉCONOMIE": "FUEL SAVING",
     "mesure au prochain tour": "measuring from the next lap",
@@ -231,6 +235,10 @@ _DECIMALE = re.compile(r"(\d),(\d)")
 # La virgule decimale reste une virgule en italien (7,5).
 # ======================================================================
 EXACT_IT = {
+    # posizione bloccata (versione 0.9.26)
+    "Position verrouillée": "Posizione bloccata",
+    "Position libre : glissez pour déplacer": "Posizione libera: trascina per spostare",
+    "Position verrouillée : clic droit pour la libérer": "Posizione bloccata: clic destro per sbloccarla",
     # economie de carburant (version 0.9.25)
     "ÉCONOMIE": "RISPARMIO",
     "mesure au prochain tour": "misura dal prossimo giro",

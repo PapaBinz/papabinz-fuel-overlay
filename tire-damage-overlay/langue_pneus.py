@@ -14,6 +14,9 @@ import re
 LANGUES = ("en", "it", "fr")
 
 EXACT_IT = {
+    "Position locked": "Posizione bloccata",
+    "Position unlocked: drag to move": "Posizione libera: trascina per spostare",
+    "Position locked: right-click to unlock": "Posizione bloccata: clic destro per sbloccarla",
     # entete et attente
     "for iRacing": "per iRacing",
     "Waiting for iRacing...": "In attesa di iRacing...",
@@ -150,6 +153,9 @@ EXACT_FR = {
     "Language: English": "Language: English",
     "Lingua: italiano": "Lingua: italiano",
     "Langue : français": "Langue : français",
+    "Position locked": "Position verrouillée",
+    "Position unlocked: drag to move": "Position libre : glissez pour déplacer",
+    "Position locked: right-click to unlock": "Position verrouillée : clic droit pour la libérer",
     "Tablet: off": "Tablette : désactivée",
     "Tablet: port in use": "Tablette : port déjà utilisé",
 }
