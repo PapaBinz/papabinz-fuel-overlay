@@ -324,6 +324,7 @@ function pneus(e) {
   const pr = $("pPerte");
   if (e.perte) {
     pr.classList.remove("cache"); pr.classList.toggle("clign", e.perte_clign !== undefined ? e.perte_clign : true);
+    pr.style.background = e.perte_coul || "";          // 0.19 : orange a rouge selon la perte
     pr.innerHTML = ""; pr.append(e.perte);
     if (e.degats) { const sm = document.createElement("small"); sm.textContent = e.degats[0]; pr.append(sm); }
   } else pr.classList.add("cache");

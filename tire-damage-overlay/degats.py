@@ -13,6 +13,8 @@ Ce module fait donc des ESTIMATIONS a partir de la telemetrie publique :
    donne le cote frappe : une voiture poussee vers l'avant a ete frappee a l'arriere,
    poussee vers la droite = frappee a gauche, etc. 8 zones : AV, AV G, G, AR G, AR, AR D, D, AV D.
    La force du pic donne la couleur : jaune (leger), orange (moyen), rouge (fort).
+   Version 0.19 : la force devient aussi un indice de 10 a 100 % (force du choc, PAS l'etat
+   reel de la piece, qu'iRacing ne publie pas). Plusieurs chocs au meme endroit s'additionnent.
 
 2. Etat des reparations (donnees officielles)
    EngineWarnings : 0x0080 reparation obligatoire, 0x0100 reparation optionnelle.
@@ -199,6 +201,20 @@ class DetecteurDegats:
         sgn = -1.0 if self.canal == "hauteur" else 1.0    # plus ecrase = hauteur plus basse
         return {"AV": sgn * (vals[0] + vals[1]) / 2.0, "AR": sgn * (vals[2] + vals[3]) / 2.0}
 
+    def indice_choc(self, g):
+        """Version 0.19 : force du choc en % (10 % au seuil d'impact, 100 % vers 8,5 g).
+        C'est la violence du choc, pas l'etat reel de la piece (iRacing ne le publie pas)."""
+        g0 = self.cfg["seuil_impact_g"]
+        return max(10.0, min(100.0, 10.0 + (g - g0) * 90.0 / max(0.5, 8.5 - g0)))
+
+    def niveau_indice(self, pct):
+        """Niveau 1-3 (jaune, orange, rouge) a partir de l'indice, avec les memes seuils en g."""
+        if pct >= self.indice_choc(self.cfg["seuil_fort_g"]):
+            return 3
+        if pct >= self.indice_choc(self.cfg["seuil_moyen_g"]):
+            return 2
+        return 1
+
     def niveau_force(self, g):
         if g >= self.cfg["seuil_fort_g"]:
             return 3
@@ -301,15 +317,18 @@ class DetecteurDegats:
 
     def _impact(self, d, g, maint):
         z = self.zone_de(*d)
-        niv = self.niveau_force(g)
+        pct = self.indice_choc(g)
         ancien = self.zones.get(z)
-        if not ancien or niv >= ancien["niv"]:
-            self.zones[z] = {"niv": niv, "t": maint, "g": g}
-        else:
-            ancien["t"] = maint
+        if ancien:
+            # version 0.19 : deux chocs au meme endroit s'additionnent (racine de la somme des carres)
+            pct = min(100.0, math.hypot(ancien.get("pct", self.indice_choc(ancien["g"])), pct))
+            g = max(g, ancien["g"])
+        niv = self.niveau_indice(pct)
+        self.zones[z] = {"niv": niv, "t": maint, "g": g, "pct": pct}
         self.dernier_impact = maint
         self.verif = {"AV": [], "AR": []}
-        self.journal(f"Estimated impact: zone {z}, {g:.1f} g ({['', 'light', 'medium', 'heavy'][niv]})")
+        self.journal(f"Estimated impact: zone {z}, {g:.1f} g, index {pct:.0f} % "
+                     f"({['', 'light', 'medium', 'heavy'][niv]})")
 
     def _reparee(self, raison):
         if self.zones or self.perte:

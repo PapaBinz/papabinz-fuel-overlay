@@ -4,6 +4,7 @@ PapaBinZ Tire/Damage Overlay - Usure et temperature des pneus estimees en temps 
 =================================================================================
 Unofficial tool, not affiliated with iRacing.com Motorsport Simulations, LLC. iRacing is a trademark
 of iRacing.com Motorsport Simulations, LLC; the name is only used to say which simulator the tool works with.
+Version 0.19 (damage colour follows the impact force, impact index % on the hit zone, graded downforce loss)
 Version 0.18 (alerts flash 10 s only, then stay in steady colour)
 Version 0.17 (lock position: right-click menu, Lock position; on by default)
 Version 0.16 (French display and voice: right-click menu, Language / Lingua / Langue)
@@ -828,6 +829,7 @@ class Overlay:
             tp = self.src.get("TrackTempCrew")
             e.update({
                 "pneus": pneus, "perte": T(perte) if perte else "",
+                "perte_coul": self._teinte_perte(self._pct_perte()) if perte else "",   # version 0.19
                 "perte_clign": bool(perte) and time.time() - max(v["t"] for v in self.degats.perte.values())
                 < self._duree_clignote(),                                              # version 0.18
                 "degats": [T(dg[0]), dg[1]] if dg else None,
@@ -1080,17 +1082,51 @@ class Overlay:
             return self.clignote
         return True
 
+    # ------------------------------------------------ version 0.19 : couleur selon la force du choc
+    CORPS = "#1c232c"                      # couleur de la silhouette
+
+    @staticmethod
+    def _melange(c1, c2, a):
+        """Couleur entre c1 (a = 0) et c2 (a = 1)."""
+        a = max(0.0, min(1.0, a))
+        v1 = [int(c1[i:i + 2], 16) for i in (1, 3, 5)]
+        v2 = [int(c2[i:i + 2], 16) for i in (1, 3, 5)]
+        return "#%02x%02x%02x" % tuple(round(x + (y - x) * a) for x, y in zip(v1, v2))
+
+    def _teinte_choc(self, pct):
+        """Jaune pale (petite touche) -> jaune -> orange -> rouge (gros choc), en continu."""
+        etapes = ((10, "#f3e7a0"), (30, "#f1c40f"), (60, "#ff8c1a"), (85, "#ff3b3b"))
+        if pct <= etapes[0][0]:
+            return etapes[0][1]
+        for (p1, c1), (p2, c2) in zip(etapes, etapes[1:]):
+            if pct <= p2:
+                return self._melange(c1, c2, (pct - p1) / (p2 - p1))
+        return etapes[-1][1]
+
+    def _couleur_zone(self, pct):
+        """Sur la silhouette : une petite touche reste discrete (presque fondue dans la voiture)."""
+        return self._melange(self.CORPS, self._teinte_choc(pct), 0.35 + 0.65 * min(1.0, pct / 70.0))
+
+    def _pct_perte(self):
+        return max(v.get("pct", 30.0) for v in self.degats.perte.values())
+
+    def _teinte_perte(self, pct):
+        """Perte d'appui : orange vers 30 %, rouge vif a partir de 60 %."""
+        return self._melange("#ff8c1a", "#ff3b3b", (pct - 30.0) / 30.0)
+
     def _fond_perte(self):
         recent = max(v["t"] for v in self.degats.perte.values())
-        return "#ff3b3b" if self._allume_degat(recent) else "#7a1010"
+        coul = self._teinte_perte(self._pct_perte())
+        return coul if self._allume_degat(recent) else self._melange("#000000", coul, 0.4)
 
     def _texte_perte(self):
         p = self.degats.perte
         if not p:
             return None
+        pct = f" -{self._pct_perte():.0f} %"                 # version 0.19 : part d'appui perdue
         if len(p) == 2:
-            return "FRONT + REAR DOWNFORCE LOSS"
-        return "FRONT DOWNFORCE LOSS" if "AV" in p else "REAR DOWNFORCE LOSS"
+            return "FRONT + REAR DOWNFORCE LOSS" + pct
+        return ("FRONT DOWNFORCE LOSS" if "AV" in p else "REAR DOWNFORCE LOSS") + pct
 
     def _texte_degats(self):
         """(texte, couleur) de l'etat des degats, ou None."""
@@ -1104,10 +1140,11 @@ class Overlay:
         rep = {2: "PIT REQUIRED", 1: "REPAIR AVAILABLE"}.get(d.reparation)
         if d.zones:
             z, info = max(d.zones.items(), key=lambda kv: (kv[1]["niv"], kv[1]["t"]))
-            txt = f"{self.ZONES_EN[z]} HIT ({self.FORCES[info['niv']]})"
+            pct = info.get("pct", d.indice_choc(info["g"]))
+            txt = f"{self.ZONES_EN[z]} HIT ({self.FORCES[info['niv']]}) {pct:.0f} %"     # version 0.19
             if len(d.zones) > 1:
                 txt += f" +{len(d.zones) - 1}"
-            coul = self.COULEURS[info["niv"]]
+            coul = self._teinte_choc(pct)
             if rep:
                 txt += f" · {rep}"
                 coul = self.COULEURS[3] if d.reparation == 2 else self.COULEURS[max(2, info["niv"])]
@@ -1126,16 +1163,23 @@ class Overlay:
             if not self._allume_degat(info["t"]):
                 continue
             dx1, fy1, dx2, fy2 = self.ZONES_GEO[z]
-            self._rrect((cx + dx1 * demi) * s, (haut + fy1 * L) * s, (cx + dx2 * demi) * s,
-                        (haut + fy2 * L) * s, 6 * s, fill=self.COULEURS[info["niv"]], outline="#0b0e12")
+            pct = info.get("pct", self.degats.indice_choc(info["g"]))
+            x1, y1 = (cx + dx1 * demi) * s, (haut + fy1 * L) * s
+            x2, y2 = (cx + dx2 * demi) * s, (haut + fy2 * L) * s
+            self._rrect(x1, y1, x2, y2, 6 * s, fill=self._couleur_zone(pct), outline="#0b0e12")
+            # version 0.19 : indice du choc sur la zone (texte fonce sur couleur vive, clair sur couleur pale)
+            ecrit = "#0b0e12" if pct >= 25 else "#ffffff"
+            c.create_text((x1 + x2) / 2, (y1 + y2) / 2, text=f"{pct:.0f}", fill=ecrit,
+                          font=(POLICE, -max(8, int(10 * s)), "bold"))
         for k, perte in self.degats.perte.items():
             if k == "AV":       # becquet / aileron avant
                 y1, y2 = haut - 7, haut + 3
             else:               # aileron arriere
                 y1, y2 = bas - 3, bas + 8
+            coul = self._teinte_perte(perte.get("pct", 30.0))          # version 0.19
             c.create_rectangle((cx - 1.1 * demi) * s, y1 * s, (cx + 1.1 * demi) * s, y2 * s,
-                               fill="#ff3b3b" if self._allume_degat(perte["t"]) else "#ffffff",
-                               outline="#ff3b3b",
+                               fill=coul if self._allume_degat(perte["t"]) else "#ffffff",
+                               outline=coul,
                                width=max(1, int(s)))
 
     def _plein_ecran_appui(self):

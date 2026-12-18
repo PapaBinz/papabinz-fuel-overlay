@@ -100,6 +100,9 @@ MOTIFS_IT = [
     (r"^Outline: ", "Sagoma: "),
     (r"\(DEMO\)", "(DEMO)"),
 ]
+# version 0.19 : « FRONT DOWNFORCE LOSS -35 % »
+MOTIFS_IT.insert(0, (r"^(FRONT \+ REAR|FRONT|REAR) DOWNFORCE LOSS(?= -)",
+                      lambda m: EXACT_IT[m.group(0)]))
 _MOTIFS_IT = [(re.compile(m), r) for m, r in MOTIFS_IT]
 
 
@@ -196,6 +199,9 @@ MOTIFS_FR = [
     (r"^Tablet: ", "Tablette : "),
     (r"\(DEMO\)", "(DÉMO)"),
 ]
+# version 0.19 : « FRONT DOWNFORCE LOSS -35 % »
+MOTIFS_FR.insert(0, (r"^(FRONT \+ REAR|FRONT|REAR) DOWNFORCE LOSS(?= -)",
+                      lambda m: EXACT_FR[m.group(0)]))
 _MOTIFS_FR = [(re.compile(m), r) for m, r in MOTIFS_FR]
 
 
