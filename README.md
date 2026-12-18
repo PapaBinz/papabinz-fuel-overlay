@@ -8,6 +8,8 @@ A small, free fuel overlay for iRacing, written in Python. It measures your fuel
 
 > **Unofficial tool.** This is a free, personal, community project. It is not affiliated with, endorsed by or sponsored by iRacing.com Motorsport Simulations, LLC. iRacing is a trademark of iRacing.com Motorsport Simulations, LLC. The name is only used to say which simulator the tool works with. No iRacing logo is used.
 
+**New in 0.9.25:** a live **fuel saving arrow** in the Pit Exit window (and on the tablet page). During the lap it compares the fuel you have burned since the line with what you usually burn at the same point of the track (learned from your clean laps): green ▼ = you are saving, yellow ▼ = saving but not yet enough for the finish target, = = as usual, orange ▲ = more than usual. It also shows the finish target in L/lap ("fuel / (laps left + margin)"), "already enough to finish" or "a stop is still needed". It is off by default: turn it on and off with the new Stream Deck key **Ctrl+F13** or right-click > "Fuel saving". Right-click > "Fuel saving : mode" > "Automatique" also shows it on its own when saving 12 % or less would avoid the last stop. Read only, from the official iRacing SDK (FuelLevel, LapDistPct): nothing is sent to iRacing and nothing touches the wheel or pedals.
+
 **New in 0.9.24:** the tablet page also shows the **Pit Exit traffic window**: the pit exit band, the rivals just ahead and just behind you in your class with where they would be at your pit exit, the Stop box (expected stop time and how it is calculated), and the green / orange outline when it is a good time to pit. Same texts and colours as the Pit Exit window on the PC, still read only. Long alert words (for example "INCIDENTE" in Italian) now fit the tablet panel.
 
 **New in 0.9.23:** a **tablet page**. The overlay serves a small web page on your home Wi-Fi, so a tablet or phone can show the fuel numbers in its web browser, with nothing to install on it. When the overlay starts, it shows the address to type for 20 seconds, for example `http://192.168.1.23:8765`. Right-click > "Tablette : afficher l'adresse à taper" shows it again. The first time, Windows asks to allow Python on the network: accept for "Private networks". If the Tire/Damage overlay (0.15 or later) is open too, the same page shows both overlays side by side. The page is **read only**: it has no buttons and cannot send anything to iRacing. It is on by default; right-click > "Tablette (page web) : activer / désactiver" turns it off. See `LISEZMOI_TABLETTE.txt` (in French).
@@ -58,7 +60,7 @@ The [`lmu-tire-damage-overlay`](lmu-tire-damage-overlay) folder has the same tyr
 - Per car and per track memory of fuel use.
 - English, French or Italian display (right-click > "Langue / Language / Lingua").
 - Demo mode, so you can try it without iRacing.
-- Optional global hotkeys (F13 to F24, Shift+ and Alt+) to control it from a Stream Deck with the built-in "Hotkey" action.
+- Optional global hotkeys (F13 to F24, Shift+ and Alt+, plus Ctrl+F13 for the fuel saving arrow) to control it from a Stream Deck with the built-in "Hotkey" action.
 
 Built and tested mostly with the McLaren 720S GT3 EVO at Spa. It works with any car and any track.
 
