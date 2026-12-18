@@ -18,6 +18,8 @@ Ce que montre la page
   Si un seul overlay est ouvert, la page montre seulement celui-la.
 - Les memes chiffres, couleurs et alertes que l'overlay : PIT en rouge, INCIDENT DEVANT
   en jaune, perte d'appui en rouge, GO / RISQUE / ATTENTION a la sortie des puits.
+- La fenetre Pit Exit (version Fuel 0.9.24) : bande de sortie des puits, competiteurs devant
+  et derriere a votre sortie, case Arret et contour vert / orange, comme sur l'ecran du PC.
 - La langue suit celle de chaque overlay (francais, anglais ou italien).
 
 Conseils

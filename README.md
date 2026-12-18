@@ -8,9 +8,11 @@ A small, free fuel overlay for iRacing, written in Python. It measures your fuel
 
 > **Unofficial tool.** This is a free, personal, community project. It is not affiliated with, endorsed by or sponsored by iRacing.com Motorsport Simulations, LLC. iRacing is a trademark of iRacing.com Motorsport Simulations, LLC. The name is only used to say which simulator the tool works with. No iRacing logo is used.
 
+**New in 0.9.24:** the tablet page also shows the **Pit Exit traffic window**: the pit exit band, the rivals just ahead and just behind you in your class with where they would be at your pit exit, the Stop box (expected stop time and how it is calculated), and the green / orange outline when it is a good time to pit. Same texts and colours as the Pit Exit window on the PC, still read only. Long alert words (for example "INCIDENTE" in Italian) now fit the tablet panel.
+
 **New in 0.9.23:** a **tablet page**. The overlay serves a small web page on your home Wi-Fi, so a tablet or phone can show the fuel numbers in its web browser, with nothing to install on it. When the overlay starts, it shows the address to type for 20 seconds, for example `http://192.168.1.23:8765`. Right-click > "Tablette : afficher l'adresse à taper" shows it again. The first time, Windows asks to allow Python on the network: accept for "Private networks". If the Tire/Damage overlay (0.15 or later) is open too, the same page shows both overlays side by side. The page is **read only**: it has no buttons and cannot send anything to iRacing. It is on by default; right-click > "Tablette (page web) : activer / désactiver" turns it off. See `LISEZMOI_TABLETTE.txt` (in French).
 
-![Tablet page in 0.9.23 (demo, Italian display)](screenshots/tablet.png)
+![Tablet page in 0.9.24 with the Pit Exit window (demo, Italian display)](screenshots/tablet.png)
 
 **0.9.22:** Italian display. Right-click > "Langue / Language / Lingua" > Italiano. The Stream Deck language key now cycles French > English > Italian. The right-click menu itself stays in French. Nothing else changes: keep `consommations.json` and your settings, and unzip the new version over the old folder.
 

@@ -43,6 +43,16 @@
   .lignes div span:last-child { font-weight:700; text-align:right; }
   .boite { font-size:16px; font-weight:700; }
   .bande { border-radius:10px; padding:10px 12px; font-size:16px; font-weight:700; display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+  /* Pit Exit (0.9.24) : la fenetre de trafic, contour vert / orange comme sur l'ecran */
+  .trafic { border:3px solid transparent; border-radius:12px; padding:8px 10px; display:flex; flex-direction:column; gap:6px; }
+  .trafic .lbl { font-size:11px; }
+  .riv { display:flex; justify-content:space-between; align-items:baseline; gap:10px; font-size:16px; }
+  .riv b { white-space:nowrap; }
+  .riv span { text-align:right; font-size:15px; }
+  .arret { display:flex; align-items:center; gap:10px; font-size:14px; }
+  .arret .case { min-width:72px; padding:5px 8px; border-radius:7px; text-align:center; font-weight:700; color:#fff; font-size:17px; }
+  .arret .aide { color:var(--gris); font-size:13px; line-height:1.3; }
+  .arret .aide i { display:block; font-style:normal; color:var(--vert); }
   .avert { font-size:15px; font-weight:700; color:var(--orange); min-height:19px; }
   .message { color:var(--cyan); }
   .barre { height:10px; background:#232a33; border-radius:5px; overflow:hidden; }
@@ -115,7 +125,12 @@
         <div><span data-t="fenetre"></span><span id="cFen">--</span></div>
         <div><span data-t="reglages"></span><span id="cRegl">--</span></div>
       </div>
-      <div class="bande" id="cSortie"><span id="cSortieG"></span><span id="cSortieD"></span></div>
+      <div class="trafic" id="cTraf">
+        <div class="bande" id="cSortie"><span id="cSortieG"></span><span id="cSortieD"></span></div>
+        <div class="lbl" id="cTrafT"></div>
+        <div id="cRiv"></div>
+        <div class="arret" id="cArret"><span class="lbl" id="cArretL"></span><span class="case" id="cCase"></span><span class="aide" id="cAide"></span></div>
+      </div>
     </div>
     <div class="plein" id="cPlein"><div class="a" id="cPleinA"></div><div class="b" id="cPleinB"></div></div>
   </section>
@@ -144,19 +159,19 @@ const MOTS = {
         consoDer:"Conso dernier tour", consoMoy:"Conso moyenne", course:"Course", fenetre:"Fenêtre d'arrêt",
         reglages:"Marge · alerte", pleinEcran:"Plein écran", attenteC:"Overlay carburant : page tablette arrêtée ou overlay fermé.<br>Clic droit sur l'overlay > « Tablette (page web) : activer ».",
         attenteP:"Overlay pneus : page tablette arrêtée ou overlay fermé.<br>Clic droit sur l'overlay > « Tablet (web page): on / off ».",
-        iracing:"En attente d'iRacing...", incident:"INCIDENT", devant:"DEVANT", relais:"Relais", tours:"tours", tour1:"tour",
+        iracing:"En attente d'iRacing...", incident:"INCIDENT", devant:"DEVANT", relais:"Relais", tours:"tours", tour1:"tour", pour:"pour iRacing", manuel:"MANUEL",
         pied:"Lecture seulement · la tablette n'envoie rien à iRacing · outil non officiel, non affilié à iRacing" },
   en: { aBord:"ON BOARD", toursRest:"LAPS LEFT", tempsRest:"TIME LEFT", ajout:"TO ADD",
         consoDer:"Last lap use", consoMoy:"Average use", course:"Race", fenetre:"Pit window",
         reglages:"Margin · warning", pleinEcran:"Full screen", attenteC:"Fuel overlay: tablet page off or overlay closed.<br>Right-click the overlay > \"Tablette (page web) : activer\".",
         attenteP:"Tire overlay: tablet page off or overlay closed.<br>Right-click the overlay > \"Tablet (web page): on / off\".",
-        iracing:"Waiting for iRacing...", incident:"INCIDENT", devant:"AHEAD", relais:"Stint", tours:"laps", tour1:"lap",
+        iracing:"Waiting for iRacing...", incident:"INCIDENT", devant:"AHEAD", relais:"Stint", tours:"laps", tour1:"lap", pour:"for iRacing", manuel:"MANUAL",
         pied:"Read only · the tablet sends nothing to iRacing · unofficial tool, not affiliated with iRacing" },
   it: { aBord:"A BORDO", toursRest:"GIRI RIMASTI", tempsRest:"TEMPO RIMASTO", ajout:"AGGIUNGI",
         consoDer:"Consumo ultimo giro", consoMoy:"Consumo medio", course:"Gara", fenetre:"Finestra pit",
         reglages:"Scorta · avviso", pleinEcran:"Schermo intero", attenteC:"Overlay carburante: pagina tablet spenta o overlay chiuso.<br>Clic destro sull'overlay > « Tablette (page web) : activer ».",
         attenteP:"Overlay gomme: pagina tablet spenta o overlay chiuso.<br>Clic destro sull'overlay > \"Tablet (web page): on / off\".",
-        iracing:"In attesa di iRacing...", incident:"INCIDENTE", devant:"DAVANTI", relais:"Stint", tours:"giri", tour1:"giro",
+        iracing:"In attesa di iRacing...", incident:"INCIDENTE", devant:"DAVANTI", relais:"Stint", tours:"giri", tour1:"giro", pour:"per iRacing", manuel:"MANUALE",
         pied:"Solo lettura · il tablet non invia nulla a iRacing · strumento non ufficiale, non affiliato a iRacing" },
 };
 let langue = "fr";
@@ -188,6 +203,7 @@ function plein(id, fond, a, b, vite) {
   el.style.display = "flex"; el.style.background = fond;
   el.style.color = fond === "#ffd200" ? "#000" : "#fff";
   $(id + "A").textContent = a; $(id + "B").textContent = b || "";
+  $(id + "A").style.fontSize = `min(160px, ${Math.floor(140 / Math.max(String(a).length, 3))}cqw)`;   // mot long = plus petit
   el.className = "plein " + (vite ? "clign-vite" : "clign");
 }
 
@@ -213,10 +229,11 @@ function carburant(e) {
   av.textContent = e.message || e.avert || ""; av.classList.toggle("message", !!e.message);
   $("cDer").textContent = e.conso_der; $("cMoy").textContent = e.conso_moy; $("cCourse").textContent = e.course;
   $("cFen").textContent = e.fenetre[0]; couleur($("cFen"), e.fenetre[1]);
-  $("cRegl").textContent = `${e.marge} · ${e.seuil} ${M("tours")} · ${e.auto ? "AUTO" : "MANUEL"}`;
+  $("cRegl").textContent = `${e.marge} · ${e.seuil} ${M("tours")} · ${e.auto ? "AUTO" : M("manuel")}`;
   const s = $("cSortie");
   s.style.background = e.sortie[2]; s.style.color = e.sortie[3];
   $("cSortieG").textContent = e.sortie[0]; $("cSortieD").textContent = e.sortie[1];
+  pitExit(e.trafic);
   const COUL = ["#2ecc71", "#ff8c1a", "#ff3b3b", "#ff3b3b"];
   const nb = parseFloat(String(e.tours[0]).replace(",", ".")), b = $("cBarre");
   b.style.width = isFinite(nb) ? Math.max(3, Math.min(100, nb / 20 * 100)) + "%" : "0";
@@ -226,6 +243,30 @@ function carburant(e) {
   else if (e.depart) plein("cPlein", { GO: "#1f9d55" }[e.depart] || (/^(RISQUE|RISK|RISCHIO)$/.test(e.depart) ? "#ff8c1a" : "#e00000"), e.depart, "");
   else if (e.alerte_pit) plein("cPlein", "#e00000", "PIT", e.fuel);
   else plein("cPlein");
+}
+
+// Pit Exit : competiteurs devant / derriere a la sortie et case Arret (textes deja traduits par l'overlay)
+function pitExit(t) {
+  const bloc = $("cTraf");
+  t = t || {};
+  bloc.style.borderColor = t.contour || "transparent";
+  const off = !!t.inactif;
+  ["cTrafT", "cRiv", "cArret"].forEach(id => $(id).classList.toggle("cache", off || !t.titre));
+  if (off || !t.titre) return;
+  $("cTrafT").textContent = t.titre;
+  const riv = $("cRiv"); riv.innerHTML = "";
+  if (t.attente) {
+    const d = document.createElement("div"); d.className = "petit"; d.textContent = t.attente; riv.append(d);
+  } else for (const [g, d, c] of t.lignes || []) {
+    const l = document.createElement("div"); l.className = "riv";
+    const b = document.createElement("b"); b.textContent = g; if (!d) b.style.color = c; else b.style.color = "#e9edf1";
+    const sp = document.createElement("span"); sp.textContent = d; sp.style.color = c;
+    l.append(b, sp); riv.append(l);
+  }
+  $("cArretL").textContent = t.arret_lbl;
+  const cs = $("cCase"); cs.textContent = t.case || "--"; cs.style.background = t.case ? "#1f7a46" : "#e00000";
+  const ai = $("cAide"); ai.textContent = t.info || "";
+  if (t.mesures) { const i = document.createElement("i"); i.textContent = t.mesures; ai.append(i); }
 }
 
 // ------------------------------------------------------------------ pneus
@@ -289,7 +330,7 @@ async function boucle() {
   const l = (fc && fc.langue) || (fp && fp.langue) || "fr";
   if (l !== langue) { langue = l; ecrireMots(); }
   $("demo").style.display = (fc && fc.demo) || (fp && fp.demo) ? "inline" : "none";
-  $("sous").textContent = langue === "fr" ? "pour iRacing" : "for iRacing";
+  $("sous").textContent = M("pour");
   carburant(fc); pneus(fp);
   // un panneau ferme prend moins de place quand l'autre marche
   $("pC").style.display = !fc && fp ? "none" : ""; $("pP").style.display = !fp && fc ? "none" : "";

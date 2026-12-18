@@ -43,7 +43,7 @@ from stream_deck import RaccourcisStreamDeck, TOUCHES_DEFAUT, PLAN as PLAN_DECK,
 from pneus_deck import CommandesPneus
 from serveur_web import ServeurWeb
 
-VERSION = "0.9.23"
+VERSION = "0.9.24"
 NOTICE = "Outil non officiel, non affilié à iRacing (iRacing est une marque d'iRacing.com Motorsport Simulations, LLC)"
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 F_CONFIG = os.path.join(DOSSIER, "config.json")
@@ -1249,6 +1249,7 @@ class Overlay:
                 "course": T(f"{fmt(dist)} tours · {genre}") if dist is not None else "--",
                 "fenetre": [T(ft), fc],
                 "sortie": [T(sg), T(sd_), sf, sc],
+                "trafic": self._web_trafic(T),          # 0.9.24 : la fenetre Pit Exit sur la tablette
                 "avert": T(self._avertissement()), "message": T(msg) if time.time() < fin else "",
                 "alerte_pit": bool(self.alerte_pit), "niveau": self.niveau,
                 "incident": ({"num": self.src.numeros().get(al["idx"], "?"), "s": round(al["secondes"])} if al else None),
@@ -1259,6 +1260,44 @@ class Overlay:
             if e["depart"]:
                 e["depart"] = T(e["depart"])
         self.web.publier(e)
+
+    def _web_trafic(self, T):
+        """Fenetre Pit Exit pour la tablette : memes textes que _lignes_rivaux et la case Arret
+        (lecture seulement, rien de nouveau n'est calcule)."""
+        if not self.cfg["sortie_puits"].get("actif", True):
+            return {"inactif": T("Sortie des puits désactivée")}
+        r = self.sortie.resultat if self.sortie else {}
+        rivaux = {x["cote"]: x for x in r.get("rivaux") or []}
+        lignes, attente = [], ""
+        if r.get("etat") not in ("vert", "orange", "rouge"):
+            attente = "Compétiteurs : en attente de la sortie des puits"
+        elif not rivaux:
+            attente = "Compétiteurs : classement pas encore connu"
+        else:
+            for cote, fleche in (("devant", "▲"), ("derriere", "▼")):
+                x = rivaux.get(cote)
+                if not x:
+                    txt = "vous êtes en tête de votre classe" if cote == "devant" else "personne derrière vous"
+                    lignes.append([f"{fleche} {T(txt)}", "", self.GRIS])
+                    continue
+                if x["aux_puits"]:
+                    txt, coul = "dans la voie des puits", self.GRIS
+                else:
+                    e = x["ecart"]
+                    txt = f"{'devant' if e >= 0 else 'derrière'} de {abs(e):.0f} s à votre sortie"
+                    coul = self.TEXTE
+                    if cote == "devant" and e < 0:
+                        coul = "#2ecc71"
+                    elif cote == "derriere" and e > 0:
+                        coul = "#ff8c1a"
+                if x.get("arrets"):
+                    txt += " · déjà arrêté"
+                lignes.append([f"{fleche} P{x['position']} #{x['num']}", T(txt), coul])
+        case, _taille, info, mesures = self._case_arret()
+        return {"titre": T("COMPÉTITEURS À VOTRE SORTIE DES PUITS"), "attente": T(attente) if attente else "",
+                "lignes": lignes, "arret_lbl": T("Arrêt"), "case": T(case) if case else "",
+                "info": T(info), "mesures": T(mesures) if mesures else "",
+                "contour": self._couleur_contour() or ""}
 
     def quitter(self):
         self.web.arreter()
