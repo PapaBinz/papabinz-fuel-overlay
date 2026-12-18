@@ -2,6 +2,7 @@
 """
 Outil non officiel, non affilie a iRacing.com Motorsport Simulations, LLC. iRacing est une marque
 d'iRacing.com Motorsport Simulations, LLC ; le nom sert seulement a dire avec quel simulateur l'outil fonctionne.
+Version 0.9.23 : page web pour tablette (menu « Tablette »), lecture seulement.
 Version 0.9.22 : affichage en italien (menu Langue / Language / Lingua).
 Version 0.9.21 : « pour iRacing » dans la barre du haut, notice de non-affiliation dans le menu.
 
@@ -40,8 +41,9 @@ from langue import traduire
 from incident_devant import DetecteurIncident, DEFAUT_INCIDENT
 from stream_deck import RaccourcisStreamDeck, TOUCHES_DEFAUT, PLAN as PLAN_DECK, ACTIONS as ACTIONS_DECK
 from pneus_deck import CommandesPneus
+from serveur_web import ServeurWeb
 
-VERSION = "0.9.22"
+VERSION = "0.9.23"
 NOTICE = "Outil non officiel, non affilié à iRacing (iRacing est une marque d'iRacing.com Motorsport Simulations, LLC)"
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 F_CONFIG = os.path.join(DOSSIER, "config.json")
@@ -70,6 +72,8 @@ CONFIG_DEFAUT = {
     # version 0.9.20 : fenetre separee pour la sortie des puits et le trafic
     "affichage_trafic": {"x": 620, "y": 200, "echelle": 1.0, "opacite": 0.9, "mode": "detaille", "visible": True},
     "incident_devant": dict(DEFAUT_INCIDENT),
+    # version 0.9.23 : page web pour tablette (lecture seulement)
+    "web": {"actif": True, "port": 8765},
 }
 
 
@@ -504,6 +508,13 @@ class Overlay:
         self.pneus = CommandesPneus(self.src, self.cfg["pneus"])
         self.essai_nz = int(self.cfg["envoi"].get("essai_litres") or 10) or 10   # pour la touche POMPE
         self.deck = RaccourcisStreamDeck(sd["touches"], self._diag) if sd.get("actif", True) else None
+        self.web = ServeurWeb("carburant", self.cfg["web"].get("port", 8765))   # version 0.9.23
+        self._t_web = 0.0
+        if self.cfg["web"].get("actif"):
+            if self.web.demarrer():
+                self._message({"fr": "Tablette : ", "en": "Tablet: ", "it": "Tablet: "}[self.langue] + self.web.adresse(), 20)
+            else:
+                self._diag(f"Tablette : port {self.web.port} occupe ({self.web.erreur})")
 
     # ----------------------------------------------------------------- fenetre
     def _construire_fenetre(self):
@@ -572,6 +583,9 @@ class Overlay:
         self.menu.add_separator()
         self.menu.add_command(label="Fenêtre Pit Exit (sortie des puits) : montrer / cacher",
                               command=lambda: self.trafic.basculer_visible())
+        self.menu.add_separator()
+        self.menu.add_command(label="Tablette (page web) : activer / désactiver", command=self._basculer_web)
+        self.menu.add_command(label="Tablette : afficher l'adresse à taper", command=self._adresse_web)
         self.menu.add_separator()
         self.menu.add_command(label="Stream Deck : liste des touches", command=self._liste_touches)
         self.menu.add_separator()
@@ -1172,7 +1186,82 @@ class Overlay:
     def _message(self, texte, duree=4.0):
         self.message = (texte, time.time() + duree)
 
+    # ------------------------------------------------------------ tablette (version 0.9.23)
+    def _basculer_web(self):
+        if self.web.actif:
+            self.web.arreter()
+            self.cfg["web"]["actif"] = False
+            self._message({"fr": "Tablette : arrêtée", "en": "Tablet: off", "it": "Tablet: spento"}[self.langue], 4)
+        elif self.web.demarrer():
+            self.cfg["web"]["actif"] = True
+            self._adresse_web()
+        else:
+            self._message({"fr": "Tablette : port occupé", "en": "Tablet: port in use",
+                           "it": "Tablet: porta occupata"}[self.langue], 6)
+            self._diag(f"Tablette : port {self.web.port} occupe ({self.web.erreur})")
+        self._sauver()
+
+    def _adresse_web(self):
+        if not self.web.actif:
+            messagebox.showinfo("PapaBinZ - Tablette",
+                                "La page tablette est arrêtée.\nClic droit > « Tablette (page web) : activer / désactiver ».")
+            return
+        adr = self.web.adresse()
+        self._message({"fr": "Tablette : ", "en": "Tablet: ", "it": "Tablet: "}[self.langue] + adr, 10)
+        messagebox.showinfo("PapaBinZ - Tablette",
+                            f"Sur la tablette, ouvrez le navigateur et tapez :\n\n{adr}\n\n"
+                            "La tablette doit être sur le même Wi-Fi que ce PC.\n"
+                            "La première fois, Windows demande d'autoriser Python sur le réseau : "
+                            "acceptez pour « Réseaux privés ».")
+
+    def _publier_web(self):
+        """Chiffres deja calcules, mis en texte pour la page (lecture seulement)."""
+        T = lambda t: traduire(t, self.langue)
+        d = self.calc
+        e = {"langue": self.langue, "version": VERSION, "demo": self.demo, "connecte": self.connecte,
+             "voiture": self.voiture, "piste": self.piste}
+        if self.connecte and self.modele:
+            t, ct = self._texte_tours()
+            tt, ctt, pt = self._texte_temps()
+            g, cg, pg = self._texte_ajout()
+            b, cb = self._texte_boite()
+            ouv, avant = self._fenetre()
+            if ouv is True:
+                ft, fc = "ouverte · un arrêt suffit pour finir", "#2ecc71"
+            elif ouv is False:
+                ft, fc = f"dans {fmt(avant)} tour{'s' if avant >= 2 else ''} · trop tôt pour un seul arrêt", self.TEXTE
+            elif d.get("suffisant"):
+                ft, fc = "aucun arrêt nécessaire", self.GRIS
+            else:
+                ft, fc = "--", self.GRIS
+            genre = {"tours": "aux tours", "temps": "au temps", "essai": "essai", "damier": "terminée"}.get(d.get("genre"), "")
+            dist = d.get("distance")
+            sg, sd_, sf, sc = self._texte_sortie()
+            al = self.incident.alerte
+            msg, fin = self.message
+            e.update({
+                "fuel": T(f"{fmt(d.get('fuel'))} L"),
+                "tours": [T(t), ct], "jusqua": T("jusqu'à l'arrivée") if d.get("suffisant") and d.get("genre") != "damier" else "",
+                "temps": [T(tt), ctt, T(pt)],
+                "ajout": [T(g), cg, T(pg)], "boite": [T(b), cb],
+                "conso_der": T(f"{fmt(self.modele.derniere_conso, 2)} L"),
+                "conso_moy": T(f"{fmt(d.get('conso'), 2)} L") if d.get("conso") else T("mesure en cours"),
+                "course": T(f"{fmt(dist)} tours · {genre}") if dist is not None else "--",
+                "fenetre": [T(ft), fc],
+                "sortie": [T(sg), T(sd_), sf, sc],
+                "avert": T(self._avertissement()), "message": T(msg) if time.time() < fin else "",
+                "alerte_pit": bool(self.alerte_pit), "niveau": self.niveau,
+                "incident": ({"num": self.src.numeros().get(al["idx"], "?"), "s": round(al["secondes"])} if al else None),
+                "depart": (self.SIGNAL_DEPART[self.sortie.resultat["etat"]][0]
+                           if self.signal_depart and self.sortie and self.sortie.resultat.get("etat") in self.SIGNAL_DEPART else ""),
+                "auto": self.auto, "marge": T(fmt(self.marge)), "seuil": self.seuil,
+            })
+            if e["depart"]:
+                e["depart"] = T(e["depart"])
+        self.web.publier(e)
+
     def quitter(self):
+        self.web.arreter()
         if self.deck:
             self.deck.arreter()
         self.trafic._sauver()
@@ -1205,6 +1294,12 @@ class Overlay:
             self._diag(f"ERREUR {e!r}")
         self.visib.mettre_a_jour(self.connecte)
         self.trafic.visibilite()
+        if self.web.actif and time.time() - self._t_web > 0.25:      # version 0.9.23 : tablette
+            self._t_web = time.time()
+            try:
+                self._publier_web()
+            except Exception as e:
+                self._diag(f"ERREUR tablette {e!r}")
         if self.visib.cache:                       # iRacing pas lance : on attend sans dessiner
             self.root.after(500, self._boucle)
             return

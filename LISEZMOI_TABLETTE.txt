@@ -1,0 +1,34 @@
+PapaBinZ - Afficher les chiffres sur une tablette
+=================================================
+
+Rien a installer sur la tablette. Elle affiche une page web, servie par l'overlay sur votre PC.
+
+1. Lancez l'overlay comme d'habitude (lancer.bat, ou demo.bat pour essayer sans iRacing).
+2. La premiere fois, Windows demande d'autoriser Python sur le reseau.
+   Cochez « Reseaux prives » et cliquez « Autoriser ». (Une seule fois.)
+3. Pendant 20 secondes, l'overlay affiche en bas une adresse, par exemple :
+      Tablette : http://192.168.1.23:8765
+   Vous pouvez la revoir en tout temps : clic droit > « Tablette : afficher l'adresse a taper ».
+4. Sur la tablette (branchee au meme Wi-Fi que le PC), ouvrez le navigateur
+   (Safari ou Chrome) et tapez cette adresse.
+5. Ajoutez la page aux favoris ou a l'ecran d'accueil : la prochaine fois, un seul toucher.
+
+Ce que montre la page
+- Le carburant (port 8765) et les pneus / degats (port 8766) cote a cote.
+  Si un seul overlay est ouvert, la page montre seulement celui-la.
+- Les memes chiffres, couleurs et alertes que l'overlay : PIT en rouge, INCIDENT DEVANT
+  en jaune, perte d'appui en rouge, GO / RISQUE / ATTENTION a la sortie des puits.
+- La langue suit celle de chaque overlay (francais, anglais ou italien).
+
+Conseils
+- Dans les reglages de la tablette, mettez la mise en veille de l'ecran sur « Jamais »
+  pendant la course, et branchez la tablette au chargeur.
+- Le bouton « Plein ecran » cache la barre du navigateur (Android). Sur iPad, utilisez
+  « Partager > Sur l'ecran d'accueil » pour l'ouvrir sans barre.
+- Pour arreter la page : clic droit > « Tablette (page web) : activer / desactiver ».
+
+Legalite iRacing
+- Lecture seulement. La tablette ne peut rien envoyer : il n'y a aucun bouton de commande.
+- Les chiffres sont ceux que l'overlay calcule deja avec le SDK officiel. Rien de nouveau
+  n'est lu dans iRacing, et rien ne touche au volant ni aux pedales.
+- La page reste dans votre maison : elle n'est visible que sur votre reseau Wi-Fi.

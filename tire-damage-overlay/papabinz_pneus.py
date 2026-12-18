@@ -4,6 +4,7 @@ PapaBinZ Tire/Damage Overlay - Usure et temperature des pneus estimees en temps 
 =================================================================================
 Unofficial tool, not affiliated with iRacing.com Motorsport Simulations, LLC. iRacing is a trademark
 of iRacing.com Motorsport Simulations, LLC; the name is only used to say which simulator the tool works with.
+Version 0.15 (tablet web page: right-click menu, Tablet; read only)
 Version 0.14 (Italian display and voice: right-click menu, Language / Lingua)
 Version 0.13 (top bar: "for iRacing", non-affiliation notice in the right-click menu)
 Version 0.12 (top bar: full name "PapaBinZ Tire/Damage iRacing", so it is not mixed up with the LMU version)
@@ -32,6 +33,7 @@ from datetime import datetime
 
 from incident_devant import DetecteurIncident, DEFAUT_INCIDENT
 from langue_pneus import traduire, traduire_voix
+from serveur_web import ServeurWeb
 from degats import DetecteurDegats, DEFAUT_DEGATS, ZONES
 from lancement_auto import Visibilite, verrou_instance, avertir_deja_ouvert, sortie_sans_console
 from modele_usure import (ModeleUsure, ModeleTemperature, PNEUS, NOMS_FR,
@@ -489,6 +491,15 @@ class Overlay:
 
         self._construire_fenetre()
         self.visib = Visibilite(self.root, auto and not demo)
+        # version 0.15 : page web pour tablette (lecture seulement)
+        w = self.cfg.setdefault("web", {"actif": True, "port": 8766})
+        self.web = ServeurWeb("pneus", w.get("port", 8766))
+        self._t_web = 0.0
+        if w.get("actif"):
+            if self.web.demarrer():
+                self._message("Tablet: " + self.web.adresse(), 20)
+            else:
+                self._diag(f"Tablet: port {self.web.port} in use ({self.web.erreur})")
 
     # ----------------------------------------------------------------- fenetre
     def _construire_fenetre(self):
@@ -553,6 +564,9 @@ class Overlay:
         self.menu.add_command(label="Clear the impact zones shown", command=self._effacer_degats)
         self.menu.add_command(label="Clear the calibration (car + track)",
                               command=self._effacer_calib)
+        self.menu.add_separator()
+        self.menu.add_command(label="Tablet (web page): on / off", command=self._basculer_web)
+        self.menu.add_command(label="Tablet: show the address to type", command=self._adresse_web)
         self.menu.add_separator()
         self.menu.add_command(label="Unofficial tool, not affiliated with iRacing (iRacing is a trademark of iRacing.com Motorsport Simulations, LLC)", state="disabled")   # version 0.13
         self.menu.add_command(label="Quit", command=self.quitter)
@@ -696,7 +710,83 @@ class Overlay:
     def _message(self, texte, duree=4.0):
         self.message = (texte, time.time() + duree)
 
+    # ------------------------------------------------------------ tablette (version 0.15)
+    def _basculer_web(self):
+        if self.web.actif:
+            self.web.arreter()
+            self.cfg["web"]["actif"] = False
+            self._message("Tablet: spento" if self.langue == "it" else "Tablet: off", 4)
+        elif self.web.demarrer():
+            self.cfg["web"]["actif"] = True
+            self._adresse_web()
+        else:
+            self._message("Tablet: porta occupata" if self.langue == "it" else "Tablet: port in use", 6)
+            self._diag(f"Tablet: port {self.web.port} in use ({self.web.erreur})")
+        self._sauver_position()
+
+    def _adresse_web(self):
+        from tkinter import messagebox
+        if not self.web.actif:
+            messagebox.showinfo("PapaBinZ - Tablet", "The tablet page is off.\nRight-click > \"Tablet (web page): on / off\".")
+            return
+        adr = self.web.adresse()
+        self._message("Tablet: " + adr, 10)
+        messagebox.showinfo("PapaBinZ - Tablet",
+                            f"On the tablet, open the web browser and type:\n\n{adr}\n\n"
+                            "The tablet must be on the same Wi-Fi as this PC.\n"
+                            "The first time, Windows asks to allow Python on the network: "
+                            "accept for \"Private networks\".\n\n"
+                            "If the Fuel overlay page is on too, port 8765 shows both overlays.")
+
+    def _publier_web(self):
+        """Chiffres deja calcules, mis en texte pour la page (lecture seulement)."""
+        T = lambda t: traduire(t, self.langue)
+        e = {"langue": self.langue, "demo": self.demo, "voiture": self.voiture, "piste": self.piste,
+             "connecte": bool(self.modele)}
+        if self.modele:
+            est = self.modele.estimation(self.src)
+            maint = time.time()
+            rouge = self.cfg["alertes"]["seuil_rouge"]
+            restants = self.modele.tours_restants(rouge, self.src) if not self.dans_puits else None
+            pneus = {}
+            for p in PNEUS:
+                n = self.niveau[p]
+                glisse, fin = self.flash_glisse[p]
+                T_ = self.temp.T[p] if self._temp_visible(p) else None
+                ecarts = (self.ecarts_bandes or {}).get(p) or [0.0, 0.0, 0.0]
+                bandes = [self._coul_temp(None if T_ is None else T_ + ecarts[k]) for k in range(3)]
+                if maint < fin and glisse:
+                    l1, l2, c1 = glisse, "", "#ffffff"
+                elif n == 3:
+                    l1, l2, c1 = "IN THE RED", "change at the next stop", self.COULEURS[3]
+                elif restants and restants.get(p) is not None:
+                    l1, l2, c1 = f"~ {restants[p]:.0f} laps", "before red", self.TEXTE
+                else:
+                    l1, l2, c1 = "laps: --", "after 1 full lap", self.GRIS
+                pneus[p] = {"nom": T(self.ABREV[p]), "pct": round(est[p]), "niv": n, "coul": self.COULEURS[n],
+                            "temp": T(f"{T_:.0f} °C") if T_ is not None else "-- °C", "coul_temp": self._coul_temp(T_),
+                            "bandes": bandes, "l1": T(l1), "l2": T(l2), "c1": c1,
+                            "chaud": self.etat_temp[p] == 2 and T_ is not None,
+                            "froid": self.etat_temp[p] == 0 and T_ is not None}
+            actif = self.cfg["degats"].get("actif", True)
+            perte = self._texte_perte() if actif else None
+            dg = self._texte_degats()
+            al = self.incident.alerte
+            msg, fin = self.message
+            tp = self.src.get("TrackTempCrew")
+            e.update({
+                "pneus": pneus, "perte": T(perte) if perte else "",
+                "degats": [T(dg[0]), dg[1]] if dg else None,
+                "puits": bool(self.dans_puits), "relais": self.modele.tours_relais,
+                "piste_c": T(f"{tp:.0f}°C") if tp is not None else "",
+                "etat": T("IN THE PITS · iRacing reading" if self.dans_puits else self.modele.etat_calibration()),
+                "message": T(msg) if maint < fin else "",
+                "incident": ({"num": self.src.numeros().get(al["idx"], "?"), "s": round(al["secondes"])} if al else None),
+            })
+        self.web.publier(e)
+
     def quitter(self):
+        self.web.arreter()
         self._sauver_position()
         self._sauver_appui()
         self.root.destroy()
@@ -717,6 +807,12 @@ class Overlay:
         except Exception as e:
             print("Erreur :", e)
         self.visib.mettre_a_jour(bool(getattr(self, "_etait_connecte", False)))
+        if self.web.actif and time.time() - self._t_web > 0.25:      # version 0.15 : tablette
+            self._t_web = time.time()
+            try:
+                self._publier_web()
+            except Exception as e:
+                self._diag(f"ERROR tablet {e!r}")
         if self.visib.cache:                       # iRacing pas lance : on attend sans dessiner
             self.root.after(500, self._boucle)
             return

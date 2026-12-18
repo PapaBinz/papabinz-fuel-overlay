@@ -8,7 +8,11 @@ A small, free fuel overlay for iRacing, written in Python. It measures your fuel
 
 > **Unofficial tool.** This is a free, personal, community project. It is not affiliated with, endorsed by or sponsored by iRacing.com Motorsport Simulations, LLC. iRacing is a trademark of iRacing.com Motorsport Simulations, LLC. The name is only used to say which simulator the tool works with. No iRacing logo is used.
 
-**New in 0.9.22:** Italian display. Right-click > "Langue / Language / Lingua" > Italiano. The Stream Deck language key now cycles French > English > Italian. The right-click menu itself stays in French. Nothing else changes: keep `consommations.json` and your settings, and unzip the new version over the old folder.
+**New in 0.9.23:** a **tablet page**. The overlay serves a small web page on your home Wi-Fi, so a tablet or phone can show the fuel numbers in its web browser, with nothing to install on it. When the overlay starts, it shows the address to type for 20 seconds, for example `http://192.168.1.23:8765`. Right-click > "Tablette : afficher l'adresse à taper" shows it again. The first time, Windows asks to allow Python on the network: accept for "Private networks". If the Tire/Damage overlay (0.15 or later) is open too, the same page shows both overlays side by side. The page is **read only**: it has no buttons and cannot send anything to iRacing. It is on by default; right-click > "Tablette (page web) : activer / désactiver" turns it off. See `LISEZMOI_TABLETTE.txt` (in French).
+
+![Tablet page in 0.9.23 (demo, Italian display)](screenshots/tablet.png)
+
+**0.9.22:** Italian display. Right-click > "Langue / Language / Lingua" > Italiano. The Stream Deck language key now cycles French > English > Italian. The right-click menu itself stays in French. Nothing else changes: keep `consommations.json` and your settings, and unzip the new version over the old folder.
 
 ![Italian display in 0.9.22](screenshots/italian.png)
 
@@ -21,7 +25,7 @@ A small, free fuel overlay for iRacing, written in Python. It measures your fuel
 **0.9.19:** in timed races, the end of the race now follows the leader, like iRacing does. The chequered flag falls when the leader crosses the line after the clock reaches zero, so the overlay counts your laps until that moment. It also shows "EXTRA LAP POSSIBLE" when a faster leader may give you one more lap. The demo has a simulated leader.
 
 ## Also here: PapaBinZ Tire/Damage Overlay for iRacing
-This repository also has a free **tyre and damage overlay** in the [`tire-damage-overlay`](tire-damage-overlay) folder. It estimates the wear and temperature of each tyre live, and recalibrates at each pit stop. It also shows the estimated impact zone after a hit, and a red front or rear downforce loss warning about 2 seconds after the hit. Since version 0.11, damage flashes for 15 seconds at most, then stays lit until the car is repaired. See the [iRacing Tire/Damage Overlay README](tire-damage-overlay/README.md), or download it from the [latest iRacing Tire/Damage release](https://github.com/PapaBinz/papabinz-fuel-overlay/releases/tag/tire-v0.14).
+This repository also has a free **tyre and damage overlay** in the [`tire-damage-overlay`](tire-damage-overlay) folder. It estimates the wear and temperature of each tyre live, and recalibrates at each pit stop. It also shows the estimated impact zone after a hit, and a red front or rear downforce loss warning about 2 seconds after the hit. Since version 0.11, damage flashes for 15 seconds at most, then stays lit until the car is repaired. See the [iRacing Tire/Damage Overlay README](tire-damage-overlay/README.md), or download it from the [latest iRacing Tire/Damage release](https://github.com/PapaBinz/papabinz-fuel-overlay/releases/tag/tire-v0.15).
 
 ![Tire/Damage Overlay: impact zone and downforce loss](tire-damage-overlay/screenshots/damage.png)
 

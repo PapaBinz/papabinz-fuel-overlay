@@ -2,7 +2,11 @@
 
 > **Unofficial tool.** This is a free, personal, community project. It is not affiliated with, endorsed by or sponsored by iRacing.com Motorsport Simulations, LLC. iRacing is a trademark of iRacing.com Motorsport Simulations, LLC. The name is only used to say which simulator the tool works with. No iRacing logo is used.
 
-**New in 0.14:** Italian display and voice. Right-click > "Language / Lingua" > Italiano. Voice alerts are spoken in Italian if a Windows Italian voice (for example Elsa or Cosimo) is installed; otherwise they stay in English. The right-click menu itself stays in English. Nothing else changes: keep your calibration files and unzip the new version over the old folder.
+**New in 0.15:** a **tablet page**. The overlay serves a small web page on your home Wi-Fi, so a tablet or phone can show the four tyres and the damage in its web browser, with nothing to install on it. When the overlay starts, it shows the address to type for 20 seconds, for example `http://192.168.1.23:8766`. Right-click > "Tablet: show the address to type" shows it again. The first time, Windows asks to allow Python on the network: accept for "Private networks". If the Fuel overlay (0.9.23 or later) is open too, its address (port 8765) shows both overlays side by side. The page is **read only**: it has no buttons and cannot send anything to iRacing. It is on by default; right-click > "Tablet (web page): on / off" turns it off.
+
+![Tablet page (demo, Italian display)](screenshots/tablet.png)
+
+**0.14:** Italian display and voice. Right-click > "Language / Lingua" > Italiano. Voice alerts are spoken in Italian if a Windows Italian voice (for example Elsa or Cosimo) is installed; otherwise they stay in English. The right-click menu itself stays in English. Nothing else changes: keep your calibration files and unzip the new version over the old folder.
 
 ![Italian display in 0.14](screenshots/italian.png)
 
