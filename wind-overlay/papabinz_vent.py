@@ -1,0 +1,949 @@
+# -*- coding: utf-8 -*-
+"""
+PapaBinZ Wind & Draft - vent et aspiration en temps reel (iRacing)
+==================================================================
+Unofficial tool, not affiliated with iRacing.com Motorsport Simulations, LLC. iRacing is a trademark
+of iRacing.com Motorsport Simulations, LLC; the name is only used to say which simulator the tool works with.
+Version 0.1 (first version: wind seen from the car, wind-tunnel air lines, slipstream behind the car ahead)
+
+Lecture SEULE du SDK officiel d'iRacing (pyirsdk). Rien n'est envoye au simulateur :
+aucune touche, aucun volant, aucune pedale, aucune memoire cachee.
+
+Donnees lues :
+  WindDir, WindVel        vent a la ligne de depart/arrivee (iRacing ne donne qu'une valeur pour la piste)
+  YawNorth                direction de votre voiture par rapport au nord
+  Speed                   votre vitesse
+  CarIdxLapDistPct, CarIdxTrackSurface, CarIdxOnPitRoad, PlayerCarIdx, CarLeftRight
+                          position des voitures sur le tour (aspiration)
+
+Lancement :   python papabinz_vent.py          (avec iRacing)
+              python papabinz_vent.py --demo   (simulation, sans iRacing)
+              pythonw papabinz_vent.py --auto  (demarrage de Windows : cache sans iRacing)
+
+Clic gauche + glisser : deplacer (si deverrouille)   Clic droit : menu   Molette : taille
+"""
+import json
+import math
+import os
+import sys
+import threading
+import time
+import tkinter as tk
+from datetime import datetime
+
+import barre_taches
+import dessin_voiture
+import ecoulement
+from aspiration import Aspiration, DEFAUT_ASPIRATION
+from langue_vent import T, POINTS_CARDINAUX
+from lancement_auto import (Visibilite, verrou_instance, avertir_deja_ouvert, sortie_sans_console,
+                            demander_premier_plan, ecouter_premier_plan)
+from maj import VerifMaj
+
+VERSION = "0.1"
+DOSSIER = os.path.dirname(os.path.abspath(__file__))
+F_CONFIG = os.path.join(DOSSIER, "config.json")
+F_DEFAUT = os.path.join(DOSSIER, "config_defaut.json")
+F_DIAG = os.path.join(DOSSIER, "diagnostic.txt")
+WINDOWS = sys.platform.startswith("win")
+POLICE = "Segoe UI" if WINDOWS else "helvetica"
+
+
+def charger_json(chemin, defaut):
+    try:
+        with open(chemin, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return defaut
+
+
+def sauver_json(chemin, data):
+    with open(chemin, "w", encoding="utf-8") as f:
+        json.dump(data, f, indent=2, ensure_ascii=False)
+
+
+def fusion(defaut, perso):
+    """Reglages de l'utilisateur gardes ; les nouveaux reglages par defaut sont ajoutes."""
+    out = dict(defaut)
+    for k, v in (perso or {}).items():
+        out[k] = fusion(defaut[k], v) if isinstance(v, dict) and isinstance(defaut.get(k), dict) else v
+    return out
+
+
+def charger_config():
+    """config_defaut.json vient avec le zip ; config.json (vos reglages) n'est JAMAIS dans le zip :
+    il est cree au premier lancement, donc une mise a jour ne remet pas vos reglages a zero."""
+    defaut = charger_json(F_DEFAUT, None)
+    if defaut is None:
+        raise SystemExit("config_defaut.json is missing or invalid.")
+    perso = charger_json(F_CONFIG, None)
+    cfg = fusion(defaut, perso)
+    if perso is None:
+        sauver_json(F_CONFIG, cfg)
+    return cfg
+
+
+# ============================================================ sources de donnees
+class SourceIRacing:
+    """Lit le SDK officiel d'iRacing via pyirsdk (memoire partagee publique)."""
+
+    def __init__(self):
+        import irsdk  # pip install pyirsdk
+        self.ir = irsdk.IRSDK()
+        self.ok = False
+        self._dernier_essai = 0.0
+
+    def actualiser(self):
+        if self.ok and not (self.ir.is_initialized and self.ir.is_connected):
+            self.ir.shutdown()
+            self.ok = False
+        if not self.ok:
+            if time.time() - self._dernier_essai < 1.0:
+                return False
+            self._dernier_essai = time.time()
+            self.ok = bool(self.ir.startup())
+        if self.ok:
+            self.ir.freeze_var_buffer_latest()
+        return self.ok
+
+    def get(self, nom):
+        try:
+            return self.ir[nom]
+        except Exception:
+            return None
+
+    def voiture_piste(self):
+        try:
+            di = self.ir["DriverInfo"]
+            idx = di["DriverCarIdx"]
+            voiture = next(d for d in di["Drivers"] if d["CarIdx"] == idx)["CarScreenName"]
+            wi = self.ir["WeekendInfo"]
+            piste = f'{wi["TrackDisplayName"]} - {wi.get("TrackConfigName") or ""}'.strip(" -")
+            return voiture, piste
+        except Exception:
+            return "", ""
+
+    def numeros(self):
+        """{CarIdx: numero} et voitures de securite, relus toutes les 10 s."""
+        if time.time() - getattr(self, "_t_num", 0) > 10:
+            self._t_num = time.time()
+            self._num, self._pace = {}, set()
+            try:
+                for d in self.ir["DriverInfo"]["Drivers"]:
+                    self._num[d["CarIdx"]] = str(d.get("CarNumber", d["CarIdx"]))
+                    if d.get("CarIsPaceCar") or d.get("IsSpectator"):
+                        self._pace.add(d["CarIdx"])
+            except Exception:
+                pass
+        return self._num
+
+    def pace_cars(self):
+        self.numeros()
+        return getattr(self, "_pace", set())
+
+    def longueur_piste_km(self):
+        if time.time() - getattr(self, "_t_lg", 0) > 10:
+            self._t_lg = time.time()
+            self._lg = None
+            try:
+                txt = str(self.ir["WeekendInfo"]["TrackLength"]).strip().lower()
+                val = float(txt.split()[0].replace(",", "."))
+                if "mi" in txt:
+                    val *= 1.609344
+                self._lg = val if 0.3 < val < 30 else None
+            except Exception:
+                pass
+        return self._lg
+
+    def vent_session(self):
+        """Texte du vent dans les infos de session (pour verifier la convention) ."""
+        try:
+            wi = self.ir["WeekendInfo"]
+            return f'{wi.get("TrackWindDir", "?")} / {wi.get("WeekendOptions", {}).get("WindDirection", "?")}'
+        except Exception:
+            return "?"
+
+
+class SourceDemo:
+    """Simulation d'une piste en rectangle de 3,8 km (4 virages a droite) : la voiture tourne,
+    donc le vent passe de face, de cote, puis de dos. Une voiture devant se rapproche,
+    vous aspire, roule a cote de vous, puis s'eloigne (cycle de 50 s)."""
+    TRACE = [(1000, 0), (150, 90), (600, 0), (150, 90), (1000, 0), (150, 90), (600, 0), (150, 90)]
+    LONGUEUR = sum(l for l, _ in TRACE)
+
+    def __init__(self):
+        self.t0 = time.time()
+        self.t_prec = self.t0
+        self.dist = 0.0
+        self.v = 60.0
+        self.vals = {}
+
+    def _segment(self, s):
+        s %= self.LONGUEUR
+        cap = 0.0
+        for l, virage in self.TRACE:
+            if s < l:
+                return cap + virage * s / l, virage != 0
+            s -= l
+            cap += virage
+        return cap, False
+
+    def reference_air_libre(self, tranches=200):
+        """Demo : vitesse en air libre a chaque endroit du tour, calculee en roulant 2 tours
+        virtuels sans aspiration (meme acceleration que la demo), pour un gain realiste."""
+        v, dist, dt = 60.0, 0.0, 0.05
+        somme, nb = [0.0] * tranches, [0] * tranches
+        while dist < 2 * self.LONGUEUR:
+            _, virage = self._segment(dist)
+            cible = 38.0 if virage else 72.0
+            v += (cible - v) * min(1.0, dt * 1.5)
+            dist += v * dt
+            if dist >= self.LONGUEUR:              # 2e tour seulement : vitesse stabilisee
+                i = min(int((dist % self.LONGUEUR) / self.LONGUEUR * tranches), tranches - 1)
+                somme[i] += v
+                nb[i] += 1
+        return [somme[i] / nb[i] if nb[i] else self.vitesse_base((i + 0.5) / tranches) for i in range(tranches)]
+
+    def vitesse_base(self, pct):
+        _, virage = self._segment(pct * self.LONGUEUR)
+        return 38.0 if virage else 72.0
+
+    def actualiser(self):
+        maint = time.time()
+        dt = min(maint - self.t_prec, 0.2)
+        self.t_prec = maint
+        t = maint - self.t0
+        c = t % 50.0
+        if c < 12:
+            ecart = 90 - 50 * c / 12
+        elif c < 25:
+            ecart = 40 - 31 * (c - 12) / 13
+        elif c < 35:
+            ecart = 9.0
+        elif c < 40:
+            ecart = 0.5
+        else:
+            ecart = 0.5 + 89.5 * (c - 40) / 10
+        cap, virage = self._segment(self.dist)
+        cible = 38.0 if virage else 72.0
+        if not virage and c < 35:
+            cible += (6.0 if ecart < 25 else 2.0 if ecart < 70 else 0.0) / 3.6
+        self.v += (cible - self.v) * min(1.0, dt * 1.5)
+        self.dist += self.v * dt
+        mon_pct = (self.dist % self.LONGUEUR) / self.LONGUEUR
+        self.vals = {
+            "WindDir": math.radians(45.0), "WindVel": 6.0 + 0.8 * math.sin(t / 7.0),
+            "YawNorth": math.radians(cap), "Speed": self.v, "IsOnTrack": True,
+            "PlayerCarIdx": 0, "CarIdxLapDistPct": [mon_pct, (mon_pct + ecart / self.LONGUEUR) % 1.0],
+            "CarIdxTrackSurface": [3, 3], "CarIdxOnPitRoad": [False, False],
+            "CarLeftRight": 3 if 35 <= c < 40 else 1,
+        }
+        return True
+
+    def get(self, nom):
+        return self.vals.get(nom)
+
+    def voiture_piste(self):
+        return "McLaren 720S GT3 EVO", "Demo"
+
+    def numeros(self):
+        return {0: "7", 1: "12"}
+
+    def pace_cars(self):
+        return set()
+
+    def longueur_piste_km(self):
+        return self.LONGUEUR / 1000.0
+
+    def vent_session(self):
+        return "demo"
+
+
+# ============================================================ overlay
+class Overlay:
+    FOND = "#0d1014"
+    ZONE = "#0b0e12"
+    PANNEAU = "#161b22"
+    TRAIT = "#2a313b"
+    TEXTE = "#e9edf1"
+    GRIS = "#8b949e"
+    CYAN = "#7fd6ff"
+    VERT = "#3ee6a8"
+    JAUNE = "#ffd23c"
+    W0, H0 = 300, 430
+    K = 0.42                  # echelle du dessin de la voiture
+    CX, CY = 150, 236         # centre de votre voiture (avant l'echelle d'affichage)
+    HAUT_TEXTE = 304
+
+    def __init__(self, demo=False, auto=False):
+        self.cfg = charger_config()
+        self.cfg["aspiration"] = fusion(DEFAUT_ASPIRATION, self.cfg.get("aspiration"))
+        self.maj = VerifMaj(VERSION, r"^wind-v(\d+(?:\.\d+)+)$", self.cfg.setdefault("mise_a_jour", {}))
+        self.demo = demo
+        if demo:
+            self.src = SourceDemo()
+        else:
+            try:
+                self.src = SourceIRacing()
+            except ImportError:
+                raise SystemExit("pyirsdk is missing: run installer.bat")
+        self.asp = Aspiration(self.cfg["aspiration"])
+        if demo:
+            self.asp.ref = self.src.reference_air_libre(200)
+        self.connecte = False
+        self.voiture = self.piste = ""
+        self._t_vp = 0.0
+        self._t_diag = 0.0
+        self.vent = None           # (angle relatif lisse en degres, vitesse km/h)
+        self._vx = self._vy = None
+        self.message = ("", 0.0)
+        a = self.cfg["affichage"]
+        self.echelle = a.get("echelle", 1.0)
+        self.alpha = a.get("opacite", 0.9)
+        self.langue = a.get("langue") if a.get("langue") in ("en", "fr", "it") else "fr"
+        self._construire_fenetre()
+        self.visib = Visibilite(self.root, auto and not demo)
+        if not self.visib.cache:
+            self.root.after(150, lambda: barre_taches.montrer_dans_barre(self.root))
+        self._demande_devant = False       # leve par une deuxieme copie (fil du verrou)
+        threading.Thread(target=self._precalculer, daemon=True).start()
+
+    def t(self, texte, **v):
+        return T(texte, self.langue, **v)
+
+    @staticmethod
+    def _precalculer():
+        for a in range(0, 360, 5):
+            ecoulement.lignes(a)
+
+    # ----------------------------------------------------------------- fenetre
+    def _construire_fenetre(self):
+        a = self.cfg["affichage"]
+        barre_taches.preparer_processus()
+        self.root = tk.Tk()
+        self.root.title("PapaBinZ Wind & Draft")
+        barre_taches.poser_icone(self.root)
+        self.root.overrideredirect(True)
+        self.root.attributes("-topmost", True)
+        try:
+            self.root.attributes("-alpha", self.alpha)
+        except tk.TclError:
+            pass
+        self.root.geometry(f"+{a['x']}+{a['y']}")
+        self.canvas = tk.Canvas(self.root, bg=self.FOND, highlightthickness=0)
+        self.canvas.pack(fill="both", expand=True)
+        self.canvas.bind("<ButtonPress-1>", self._debut_glisser)
+        self.canvas.bind("<B1-Motion>", self._glisser)
+        self.canvas.bind("<ButtonRelease-1>",
+                         lambda e: None if getattr(self, "_sur_bouton", False) else self._sauver_position())
+        self.canvas.bind("<Button-3>", self._menu)
+        self.canvas.bind("<MouseWheel>", lambda e: self._zoom(0.1 if e.delta > 0 else -0.1))
+        self.canvas.bind("<Button-4>", lambda e: self._zoom(0.1))
+        self.canvas.bind("<Button-5>", lambda e: self._zoom(-0.1))
+        self.var_verrou = tk.BooleanVar(self.root, value=bool(a.get("verrou", True)))
+        self.var_maj = tk.BooleanVar(self.root, value=bool(self.maj.r.get("actif", True)))
+        self.var_asp = tk.BooleanVar(self.root, value=bool(self.cfg["aspiration"].get("actif", True)))
+        self.var_face = tk.BooleanVar(self.root, value=bool(self.cfg["vent"].get("inverser_face_arriere")))
+        self.var_lr = tk.BooleanVar(self.root, value=bool(self.cfg["vent"].get("inverser_gauche_droite")))
+        self._construire_menu()
+        self._redimensionner()
+
+    def _construire_menu(self):
+        """Menu dans la langue choisie (reconstruit quand la langue change)."""
+        t = self.t
+        self.menu = tk.Menu(self.root, tearoff=0)
+        langue = tk.Menu(self.menu, tearoff=0)
+        langue.add_command(label="Français", command=lambda: self._choisir_langue("fr"))
+        langue.add_command(label="English", command=lambda: self._choisir_langue("en"))
+        langue.add_command(label="Italiano", command=lambda: self._choisir_langue("it"))
+        self.menu.add_cascade(label=t("Language / Lingua / Langue"), menu=langue)
+        taille = tk.Menu(self.menu, tearoff=0)
+        for nom, v in (("Very small (50 %)", 0.5), ("Small (70 %)", 0.7), ("Medium (85 %)", 0.85),
+                       ("Normal (100 %)", 1.0), ("Large (120 %)", 1.2), ("Very large (150 %)", 1.5)):
+            taille.add_command(label=t(nom), command=lambda v=v: self._zoom(v - self.echelle))
+        self.menu.add_cascade(label=t("Size"), menu=taille)
+        self.menu.add_checkbutton(label=t("Lock position (stays in place when iRacing opens)"),
+                                  variable=self.var_verrou, command=self._basculer_verrou)
+        self.menu.add_command(label=t("More transparent"), command=lambda: self._opacite(-0.08))
+        self.menu.add_command(label=t("Less transparent"), command=lambda: self._opacite(0.08))
+        self.menu.add_separator()
+        self.menu.add_checkbutton(label=t("Slipstream: on / off"), variable=self.var_asp,
+                                  command=self._basculer_asp)
+        self.menu.add_checkbutton(label=t("Wind check: flip head / tail"), variable=self.var_face,
+                                  command=lambda: self._basculer_vent("inverser_face_arriere"))
+        self.menu.add_checkbutton(label=t("Wind check: flip left / right"), variable=self.var_lr,
+                                  command=lambda: self._basculer_vent("inverser_gauche_droite"))
+        self.menu.add_separator()
+        self.menu.add_checkbutton(label=t("Check for updates (GitHub, once a day)"),
+                                  variable=self.var_maj, command=self._basculer_maj)
+        self.menu.add_command(label=t("Update: open the releases page"), command=self.maj.ouvrir_page)
+        self._menu_maj = self.menu.index("end")
+        self.menu.add_separator()
+        self.menu.add_command(label=t("Unofficial tool, not affiliated with iRacing (iRacing is a trademark of "
+                                      "iRacing.com Motorsport Simulations, LLC)"), state="disabled")
+        self.menu.add_command(label=t("Quit"), command=self.quitter)
+        self._annoncer_maj(silencieux=True)
+
+    def _redimensionner(self):
+        s = self.echelle
+        self.W, self.H = int(self.W0 * s), int(self.H0 * s)
+        self.canvas.config(width=self.W, height=self.H)
+        self.root.geometry(f"{self.W}x{self.H}")
+
+    def _opacite(self, d):
+        self.alpha = round(min(max(self.alpha + d, 0.35), 1.0), 2)
+        try:
+            self.root.attributes("-alpha", self.alpha)
+        except tk.TclError:
+            pass
+        self._sauver_position()
+        self._message(self.t("Opacity {p} %", p=int(self.alpha * 100)))
+
+    def _zoom(self, d):
+        self.echelle = round(min(max(self.echelle + d, 0.4), 3.0), 2)
+        self._redimensionner()
+        self._sauver_position()
+        self._message(self.t("Size {p} %", p=int(round(self.echelle * 100))), 2)
+
+    def _debut_glisser(self, e):
+        self._dx, self._dy = e.x, e.y
+        self._sur_bouton = False
+        self._averti = False
+        for x1, y1, x2, y2, action in getattr(self, "boutons", []):
+            if x1 <= e.x <= x2 and y1 <= e.y <= y2:
+                self._sur_bouton = True
+                action()
+                return
+
+    def _glisser(self, e):
+        if getattr(self, "_sur_bouton", False):
+            return
+        if self._verrouillee():
+            if abs(e.x - self._dx) + abs(e.y - self._dy) > 12 and not self._averti:
+                self._averti = True
+                self._message(self.t("Position locked: right-click to unlock"), 3)
+            return
+        x = self.root.winfo_x() + e.x - self._dx
+        y = self.root.winfo_y() + e.y - self._dy
+        self.root.geometry(f"+{x}+{y}")
+
+    def _verrouillee(self):
+        return bool(self.cfg["affichage"].get("verrou", True))
+
+    def _basculer_verrou(self):
+        a = self.cfg["affichage"]
+        if not self._verrouillee():
+            a["x"], a["y"] = self.root.winfo_x(), self.root.winfo_y()
+            a["verrou"] = True
+            texte = "Position locked"
+        else:
+            a["verrou"] = False
+            texte = "Position unlocked: drag to move"
+        self.var_verrou.set(self._verrouillee())
+        sauver_json(F_CONFIG, self.cfg)
+        self._message(self.t(texte), 3)
+
+    def _garder_position(self):
+        """Toutes les 2 s : si Windows ou iRacing a deplace la fenetre, elle revient a sa place.
+        Seulement la fenetre de l'overlay : rien n'est envoye a iRacing."""
+        try:
+            if self._verrouillee() and self.root.winfo_viewable():
+                a = self.cfg["affichage"]
+                if (self.root.winfo_x(), self.root.winfo_y()) != (a["x"], a["y"]):
+                    self.root.geometry(f"+{a['x']}+{a['y']}")
+                    self.root.update_idletasks()
+                    self.root.lift()
+                self.root.attributes("-topmost", True)
+        except tk.TclError:
+            pass
+        self.root.after(2000, self._garder_position)
+        self.root.after(250, self._surveiller_devant)
+
+    def _sauver_position(self):
+        a = self.cfg["affichage"]
+        if not self._verrouillee():
+            a["x"], a["y"] = self.root.winfo_x(), self.root.winfo_y()
+        a["echelle"] = round(self.echelle, 2)
+        a["opacite"] = self.alpha
+        a["langue"] = self.langue
+        sauver_json(F_CONFIG, self.cfg)
+
+    def _choisir_langue(self, langue):
+        self.langue = langue
+        self._sauver_position()
+        self._construire_menu()
+        self._message(self.t("Language: English"), 3)
+
+    def _menu(self, e):
+        self.menu.tk_popup(e.x_root, e.y_root)
+
+    def _basculer_asp(self):
+        r = self.cfg["aspiration"]
+        r["actif"] = not r.get("actif", True)
+        self.var_asp.set(r["actif"])
+        sauver_json(F_CONFIG, self.cfg)
+        self._message(self.t("Slipstream on" if r["actif"] else "Slipstream off"), 3)
+
+    def _basculer_vent(self, cle):
+        v = self.cfg["vent"]
+        v[cle] = not v.get(cle, False)
+        (self.var_face if cle == "inverser_face_arriere" else self.var_lr).set(v[cle])
+        sauver_json(F_CONFIG, self.cfg)
+        self._vx = self._vy = None
+        if cle == "inverser_face_arriere":
+            self._message(self.t("Head / tail flipped" if v[cle] else "Head / tail: normal"), 3)
+        else:
+            self._message(self.t("Left / right flipped" if v[cle] else "Left / right: normal"), 3)
+
+    def _surveiller_devant(self):
+        """Toutes les 0,25 s : une deuxieme copie a-t-elle demande de ramener l'overlay devant ?"""
+        if self._demande_devant:
+            self._demande_devant = False
+            self._ramener_devant()
+        self.root.after(250, self._surveiller_devant)
+
+    def _ramener_devant(self):
+        """Ramene la fenetre de l'overlay au premier plan (seulement notre fenetre, rien vers iRacing)."""
+        try:
+            if self.visib.cache or self.visib.actif:
+                # lance a la main : on le veut visible tout de suite, meme si iRacing n'est pas ouvert
+                self.visib.actif = False
+                if self.visib.cache:
+                    self.visib._montrer()
+            if self.root.state() != "normal":
+                self.root.deiconify()
+                self.root.overrideredirect(True)
+            a = self.cfg["affichage"]
+            self.root.geometry(f"+{a['x']}+{a['y']}")
+            self.root.attributes("-topmost", True)
+            self.root.lift()
+            try:
+                self.root.focus_force()
+            except tk.TclError:
+                pass
+            barre_taches.montrer_dans_barre(self.root)
+            self._message(self.t("Already open: brought to the front"), 4)
+        except tk.TclError:
+            pass
+
+    def _message(self, texte, duree=4.0):
+        self.message = (texte, time.time() + duree)
+
+    def _diag(self, texte):
+        if self.demo:
+            return
+        try:
+            if os.path.exists(F_DIAG) and os.path.getsize(F_DIAG) > 500_000:
+                return
+            with open(F_DIAG, "a", encoding="utf-8") as f:
+                f.write(f"{datetime.now().strftime('%Y-%m-%d %H:%M:%S')}  {texte}\n")
+        except OSError:
+            pass
+
+    def quitter(self):
+        self._sauver_position()
+        self.root.destroy()
+
+    # ------------------------------------------------------------ mise a jour
+    def _debut_maj(self):
+        self._annoncer_maj()
+        if self.maj.lancer():
+            self.root.after(1000, self._suivre_maj, 30)
+
+    def _suivre_maj(self, essais):
+        if self.maj.termine():
+            sauver_json(F_CONFIG, self.cfg)
+            self._annoncer_maj()
+        elif essais > 0:
+            self.root.after(1000, self._suivre_maj, essais - 1)
+
+    def _annoncer_maj(self, silencieux=False):
+        d = self.maj.disponible()
+        try:
+            self.menu.entryconfig(self._menu_maj, label=(self.t("Update available: version {v} (open the page)", v=d[0])
+                                                          if d else self.t("Update: open the releases page")))
+        except tk.TclError:
+            pass
+        if d and not silencieux:
+            self._message(self.t("New version {v} available (right-click)", v=d[0]), 8)
+
+    def _basculer_maj(self):
+        self.maj.r["actif"] = not self.maj.r.get("actif", True)
+        self.var_maj.set(self.maj.r["actif"])
+        sauver_json(F_CONFIG, self.cfg)
+        if self.maj.r["actif"]:
+            self._message(self.t("Updates: check on"), 3)
+            if self.maj.lancer(force=True):
+                self.root.after(1000, self._suivre_maj, 30)
+        else:
+            self._message(self.t("Updates: check off"), 3)
+            self._annoncer_maj()
+
+    # ------------------------------------------------------------ boucle
+    def demarrer(self):
+        self.root.after(100, self._boucle)
+        self.root.after(2000, self._garder_position)
+        self.root.after(8000, self._debut_maj)
+        self.root.mainloop()
+
+    def _boucle(self):
+        try:
+            self._etape()
+        except Exception as e:
+            self._diag(f"ERROR {e!r}")
+            print("Erreur :", e)
+        self.visib.mettre_a_jour(self.connecte)
+        if self.visib.cache:
+            self.root.after(500, self._boucle)
+            return
+        try:
+            self._dessiner()
+        except Exception as e:
+            self._diag(f"ERROR drawing {e!r}")
+            print("Erreur dessin :", e)
+        self.root.after(33, self._boucle)
+
+    def _etape(self):
+        self.connecte = bool(self.src.actualiser())
+        if not self.connecte:
+            self.vent = None
+            return
+        maint = time.time()
+        if maint - self._t_vp > 10:
+            self._t_vp = maint
+            vp = self.src.voiture_piste()
+            if vp != (self.voiture, self.piste):
+                self.voiture, self.piste = vp
+                if not self.demo:
+                    self.asp.reinitialiser()
+        wd, wv, yaw = self.src.get("WindDir"), self.src.get("WindVel"), self.src.get("YawNorth")
+        if wd is None or wv is None or yaw is None:
+            self.vent = None
+            return
+        rel = math.degrees(wd - yaw)
+        if self.cfg["vent"].get("inverser_face_arriere"):
+            rel += 180.0
+        if self.cfg["vent"].get("inverser_gauche_droite"):
+            rel = -rel
+        rel = (rel + 180.0) % 360.0 - 180.0
+        # lissage (vecteur unitaire, pour passer proprement de -180 a +180)
+        ux, uy = math.sin(math.radians(rel)), math.cos(math.radians(rel))
+        if self._vx is None:
+            self._vx, self._vy = ux, uy
+        else:
+            self._vx += 0.25 * (ux - self._vx)
+            self._vy += 0.25 * (uy - self._vy)
+        self.vent = (math.degrees(math.atan2(self._vx, self._vy)), wv * 3.6, math.degrees(wd) % 360.0)
+        if self.cfg["aspiration"].get("actif", True):
+            self.asp.mesurer(self.src, self.src.longueur_piste_km(), self.src.pace_cars())
+        else:
+            self.asp.etat = None
+        if maint - self._t_diag > 30:
+            self._t_diag = maint
+            self._diag(f"wind WindDir {math.degrees(wd) % 360:.0f} deg ({self._cardinal(math.degrees(wd))}) "
+                       f"WindVel {wv * 3.6:.1f} km/h | YawNorth {math.degrees(yaw) % 360:.0f} deg | "
+                       f"relative {rel:+.0f} deg | session {self.src.vent_session()} | "
+                       f"speed {(self.src.get('Speed') or 0) * 3.6:.0f} km/h")
+
+    def _cardinal(self, deg):
+        return POINTS_CARDINAUX[self.langue][int(((deg % 360) + 22.5) // 45) % 8]
+
+    # ------------------------------------------------------------ dessin
+    def _tr(self, cx, cy):
+        s, k = self.echelle, self.K
+        return lambda x, y: ((cx + x * k) * s, (cy + y * k) * s)
+
+    def _rrect(self, x1, y1, x2, y2, r, **kw):
+        r = min(r, (x2 - x1) / 2, (y2 - y1) / 2)
+        pts = [x1 + r, y1, x2 - r, y1, x2, y1, x2, y1 + r, x2, y2 - r, x2, y2,
+               x2 - r, y2, x1 + r, y2, x1, y2, x1, y2 - r, x1, y1 + r, x1, y1]
+        return self.canvas.create_polygon(pts, smooth=True, **kw)
+
+    def _pastille(self, x, y, texte, couleur, gras=False):
+        c, s = self.canvas, self.echelle
+        t = c.create_text(x * s, y * s, text=texte, fill=couleur, font=(POLICE, int(9 * s), "bold" if gras else "normal"))
+        x1, y1, x2, y2 = c.bbox(t)
+        r = self._rrect(x1 - 5 * s, y1 - 2 * s, x2 + 5 * s, y2 + 2 * s, 4 * s, fill="#0b0e12", outline=self.TRAIT)
+        c.tag_raise(t, r)
+
+    def _dessiner(self):
+        c, s = self.canvas, self.echelle
+        c.delete("all")
+        c.create_rectangle(0, 0, self.W, self.H, fill=self.ZONE, outline="")
+        if not self.connecte or self.vent is None:
+            self._entete()
+            c.create_text(self.W / 2, self.H / 2, text=self.t("Waiting for iRacing..."), fill=self.GRIS,
+                          font=(POLICE, int(12 * s), "bold"))
+            return
+        rel, kmh, wd_deg = self.vent
+        e = self.asp.etat
+        calme = kmh < 2.0
+        tr = self._tr(self.CX, self.CY)
+        # voiture devant (si assez proche pour etre dessinee)
+        devant = None
+        if e and e.get("ecart_s") is not None and e["ecart_s"] < 1.5 and not e["cote_a_cote"]:
+            g = min(e["ecart_s"], 1.2) / 1.2
+            ecart_d = 14 + g * 150                       # ecart dessine (pas a l'echelle)
+            yc = -(280 + ecart_d)
+            arriere = yc + 140
+            longueur = ecart_d + 240 if e["niveau"] else ecart_d * 0.55
+            devant = (yc, arriere, longueur, ecart_d)
+            self._sillage(tr, arriere, longueur)
+        # lignes d'air
+        sil = devant and (devant[1], devant[1] + devant[2])
+        self._lignes(tr, 0.0 if calme else rel, calme, sil)
+        if devant:
+            num = self.src.numeros().get(e["idx"], "")
+            dessin_voiture.dessiner(c, self._tr(self.CX, self.CY + devant[0] * self.K), self.K * s,
+                                    carrosserie="#4a6fa5", bord="#8fb3e6", numero=num)
+        dessin_voiture.dessiner(c, tr, self.K * s, numero=self.src.numeros().get(self.src.get("PlayerCarIdx"), "7"))
+        if not calme:
+            self._cote_frappe(tr, rel, kmh)
+        if devant:
+            yc, arriere, longueur, ecart_d = devant
+            y_haut = self.CY + arriere * self.K
+            y_bas = self.CY - 140 * self.K
+            c.create_line(58 * s, (y_haut + 2) * s, 58 * s, (y_bas - 2) * s, fill=self.GRIS, dash=(3, 3))
+            self._pastille(58, (y_haut + y_bas) / 2, f"{e['ecart_m']:.0f} m", self.TEXTE, gras=True)
+            self._pastille(40, self.CY + devant[0] * self.K, self.t("ahead"), "#8fb3e6")
+        self._pastille(40, self.CY, self.t("you"), "#ffb066")
+        if e is not None:
+            self._jauge(e)
+        self._entete()
+        self._textes(rel, kmh, wd_deg, calme, e)
+
+    def _sillage(self, tr, y0, longueur):
+        """Zone d'air calme derriere la voiture devant (vert, de plus en plus pale)."""
+        c = self.canvas
+        couleurs = ["#14513f", "#114536", "#0f392e", "#0d2d25"]
+        n = len(couleurs)
+        for i, coul in enumerate(couleurs):
+            a, b = y0 + longueur * i / n, y0 + longueur * (i + 1) / n
+            wa, wb = 26 + 22 * i / n, 26 + 22 * (i + 1) / n
+            pts = [*tr(-wa, a), *tr(wa, a), *tr(wb, b), *tr(-wb, b)]
+            c.create_polygon(pts, fill=coul, outline="")
+        s = self.echelle
+        for i in range(4):
+            yy = y0 + 30 + i * 34
+            if yy > y0 + longueur - 30:
+                break
+            xx = -12 if i % 2 else 12
+            x1, y1 = tr(xx - 10, yy)
+            x2, y2 = tr(xx + 10, yy + 6)
+            c.create_arc(x1, y1 - 6 * s, x2, y2 + 6 * s, start=20, extent=250, style="arc",
+                         outline=self.VERT, width=max(1, int(1.3 * s)))
+
+    def _lignes(self, tr, rel, calme, sillage):
+        c, s = self.canvas, self.echelle
+        for d, pts in ecoulement.lignes(rel):
+            proche = abs(d) < 100
+            if calme:
+                coul, larg, tiret = "#2f5566", 1, (4, 5)
+            elif proche:
+                coul, larg, tiret = self.CYAN, max(1, round(1.6 * s)), None
+            else:
+                coul, larg, tiret = "#3f6f86", 1, (5, 4)
+            ecran = [tr(x, y) for x, y in pts]
+            ecran = [p for p in ecran if 30 * s <= p[1] <= self.HAUT_TEXTE * s + 4 and -5 <= p[0] <= self.W + 5]
+            if len(ecran) < 2:
+                continue
+            # dans l'air calme de la voiture devant, la ligne devient pale
+            morceaux, actuel, dedans = [], [], None
+            for (x, y), (X, Y) in zip(pts, [tr(*p) for p in pts]):
+                if not (30 * s <= Y <= self.HAUT_TEXTE * s + 4 and -5 <= X <= self.W + 5):
+                    continue
+                dans = bool(sillage) and sillage[0] <= y <= sillage[1] and abs(x) < 26 + 22 * (y - sillage[0]) / max(1, sillage[1] - sillage[0])
+                if dedans is None or dans == dedans:
+                    actuel.append((X, Y))
+                else:
+                    actuel.append((X, Y))
+                    morceaux.append((dedans, actuel))
+                    actuel = [(X, Y)]
+                dedans = dans
+            if actuel:
+                morceaux.append((dedans, actuel))
+            for dans, m in morceaux:
+                if len(m) < 2:
+                    continue
+                kw = {"fill": "#2c6a63" if dans else coul, "width": larg}
+                if tiret and not dans:
+                    kw["dash"] = tiret
+                c.create_line(*[v for p in m for v in p], **kw)
+            if proche and not calme and len(ecran) > 12:
+                (x1, y1), (x2, y2) = ecran[4], ecran[6]
+                c.create_line(x1, y1, x2, y2, fill=self.CYAN, width=larg, arrow="last",
+                              arrowshape=(7 * s, 8 * s, 3 * s))
+
+    def _cote_frappe(self, tr, rel, kmh):
+        c, s = self.canvas, self.echelle
+        wx, wy = ecoulement.direction_air(rel)
+        coul = "#fff3a0" if kmh < 8 else self.JAUNE if kmh < 18 else "#ff9a1f"
+        larg = 3 if kmh < 8 else 4 if kmh < 18 else 5
+        for m in dessin_voiture.contour_cote_frappe(wx, wy):
+            pts = [v for p in m for v in tr(*p)]
+            c.create_line(*pts, fill="#05070a", width=(larg + 4) * s * 0.8, capstyle="round", joinstyle="round")
+            c.create_line(*pts, fill=coul, width=larg * s * 0.8, capstyle="round", joinstyle="round")
+
+    def _jauge(self, e):
+        c, s = self.canvas, self.echelle
+        x1, x2, y1, y2 = 276, 290, 66, 236
+        self._rrect((x1 - 5) * s, (y1 - 6) * s, (x2 + 5) * s, (y2 + 24) * s, 5 * s, fill="#0b0e12", outline=self.TRAIT)
+        c.create_rectangle(x1 * s, y1 * s, x2 * s, y2 * s, fill="#1c232c", outline="")
+        niv = {0: 0.05, 1: 0.45, 2: 0.92}[e["niveau"]]
+        if e["niveau"] == 0 and e.get("ecart_s") is not None and e["ecart_s"] < 2.0 and not e["cote_a_cote"]:
+            niv = 0.12
+        c.create_rectangle(x1 * s, (y2 - (y2 - y1) * niv) * s, x2 * s, y2 * s, fill=self.VERT, outline="")
+        c.create_text((x1 + x2) / 2 * s, (y2 + 12) * s, text=self.t("SLIP."), fill=self.GRIS, font=(POLICE, int(7 * s)))
+
+    def _entete(self):
+        c, s = self.canvas, self.echelle
+        h = 30
+        f = lambda t, g="bold": (POLICE, int(t * s), g)
+        # place libre a gauche des boutons - et + (et de la pastille de mise a jour)
+        limite = (self.W0 - 54 - (22 if self.maj.disponible() else 0) - 4) * s
+        if self.demo:
+            c.create_rectangle(0, 0, self.W, h * s, fill="#ff8c1a", outline="")
+            x0, titre, coul1, coul2, taille, ecart = 10, "DEMO · PapaBinZ Wind & Draft", "#111", "#fff", 8, 4
+        else:
+            c.create_rectangle(0, 0, self.W, h * s, fill=self.PANNEAU, outline="")
+            c.create_oval(10 * s, (h / 2 - 4.5) * s, 19 * s, (h / 2 + 4.5) * s,
+                          fill="#2ecc71" if self.connecte else "#ff3b3b", outline="")
+            x0, titre, taille, ecart = 25, "PapaBinZ Wind & Draft", 9, 5
+            coul1, coul2 = ("#5fd4e6" if self.connecte else self.GRIS), self.TEXTE
+        # le titre et "pour iRacing" rapetissent ensemble s'ils ne tiennent pas
+        for tt in range(taille, 5, -1):
+            t1 = c.create_text(x0 * s, h / 2 * s, anchor="w", text=titre, fill=coul1, font=f(tt))
+            t2 = c.create_text(c.bbox(t1)[2] + ecart * s, h / 2 * s, anchor="w", text=self.t("for iRacing"),
+                               fill=coul2, font=f(tt, "normal"))
+            if c.bbox(t2)[2] <= limite or tt == 6:
+                break
+            c.delete(t1, t2)
+        self.boutons = []
+        x = self.W0 - 6
+        for txt, action in (("+", lambda: self._zoom(0.05)), ("–", lambda: self._zoom(-0.05))):
+            x1 = x - 22
+            self._rrect(x1 * s, 4 * s, x * s, (h - 4) * s, 5 * s, fill="#e0761a" if self.demo else "#232a33",
+                        outline="#111" if self.demo else "#3a4350")
+            c.create_text((x1 + 11) * s, h / 2 * s, text=txt, fill="#111" if self.demo else "#fff", font=f(12))
+            self.boutons.append((x1 * s, 4 * s, x * s, (h - 4) * s, action))
+            x = x1 - 4
+        if self.maj.disponible():
+            # pastille bleue permanente : une nouvelle version existe (clic = page des versions)
+            r, cx = 5, x - 9
+            c.create_oval((cx - r) * s, (h / 2 - r) * s, (cx + r) * s, (h / 2 + r) * s,
+                          fill="#5fd4e6", outline="#111" if self.demo else "#0b0e12", width=max(1, int(s)))
+            self.boutons.append(((cx - 9) * s, 4 * s, (cx + 9) * s, (h - 4) * s, self.maj.ouvrir_page))
+
+    def _texte_ajuste(self, x, y, texte, couleur, taille, graisse="normal"):
+        """Draws a left-anchored line, shrinking the font until it fits inside the window."""
+        c, s = self.canvas, self.echelle
+        largeur_max = self.W - x - 8 * s
+        t = None
+        for tt in range(taille, 6, -1):
+            if t is not None:
+                c.delete(t)
+            t = c.create_text(x, y, anchor="w", text=texte, fill=couleur, font=(POLICE, int(tt * s), graisse))
+            b = c.bbox(t)
+            if b and b[2] - b[0] <= largeur_max:
+                break
+        return t
+
+    def _secteur(self, rel):
+        a = abs(rel)
+        cote = "left" if rel < 0 else "right"
+        if a <= 30:
+            return "head-on"
+        if a <= 70:
+            return "front " + cote
+        if a <= 110:
+            return "from the " + cote
+        if a <= 150:
+            return "rear " + cote
+        return "tailwind"
+
+    def _textes(self, rel, kmh, wd_deg, calme, e):
+        c, s = self.canvas, self.echelle
+        y0 = self.HAUT_TEXTE
+        c.create_rectangle(0, y0 * s, self.W, self.H, fill="#141920", outline="")
+        c.create_line(0, y0 * s, self.W, y0 * s, fill=self.TRAIT)
+        f = lambda t, g="normal": (POLICE, int(t * s), g)
+        x = 12 * s
+        if calme:
+            l1 = self.t("Calm wind")
+            l2 = ""
+        else:
+            l1 = self.t("Wind {v} km/h · {d}", v=f"{kmh:.0f}", d=self.t(self._secteur(rel)))
+            face = kmh * math.cos(math.radians(rel))
+            lat = kmh * math.sin(math.radians(rel))
+            p1 = self.t("Head {a} km/h", a=f"{face:.0f}") if face >= 0 else self.t("Tail {a} km/h", a=f"{-face:.0f}")
+            p2 = self.t("Cross {c} km/h from the right" if lat >= 0 else "Cross {c} km/h from the left",
+                        c=f"{abs(lat):.0f}")
+            l2 = f"{p1} · {p2}"
+        self._texte_ajuste(x, (y0 + 16) * s, l1, self.JAUNE, 13, "bold")
+        self._texte_ajuste(x, (y0 + 36) * s, l2, self.GRIS, 9)
+        # aspiration
+        l3, c3, l4, c4 = "", self.GRIS, "", self.GRIS
+        if e is not None:
+            if e["cote_a_cote"]:
+                l3 = self.t("Side by side: no slipstream")
+            elif e["lent"]:
+                l3 = self.t("Too slow for slipstream")
+            elif e["niveau"]:
+                cle = "Strong slipstream · {s} s ({m} m)" if e["niveau"] == 2 else "Light slipstream · {s} s ({m} m)"
+                l3 = self.t(cle, s=self._sec(e["ecart_s"]), m=f"{e['ecart_m']:.0f}")
+                c3 = self.VERT
+                if e.get("gain_kmh") is not None:
+                    l4 = self.t("{g} km/h vs your clean-air laps", g=f"{e['gain_kmh']:+.0f}")
+                    c4 = self.VERT
+                elif self.asp.tours_appris_pct() < 95:
+                    l4 = self.t("Learning your clean-air speed: {p} %", p=f"{self.asp.tours_appris_pct():.0f}")
+                if e["niveau"] == 2 and not l4:
+                    l4 = self.t("Less front grip in corners (dirty air)")
+            elif e.get("ecart_s") is not None and e["ecart_s"] < 60:
+                l3 = self.t("Clean air · {s} s ({m} m) to #{n}", s=self._sec(e["ecart_s"]),
+                            m=f"{e['ecart_m']:.0f}", n=self.src.numeros().get(e["idx"], "?"))
+            else:
+                l3 = self.t("Clean air")
+        if not l4 and not calme:
+            a = abs(rel)
+            if kmh >= 8 and a <= 35:
+                l4 = self.t("Headwind: less top speed")
+            elif kmh >= 8 and a >= 145:
+                l4 = self.t("Tailwind: brake a bit earlier")
+            elif kmh >= 10 and 55 <= a <= 125:
+                l4 = self.t("Crosswind: the car may drift {s}", s=self.t("left" if rel > 0 else "right"))
+        self._texte_ajuste(x, (y0 + 60) * s, l3, c3, 11, "bold")
+        self._texte_ajuste(x, (y0 + 80) * s, l4, c4, 9)
+        msg, fin = self.message
+        if time.time() < fin:
+            c.create_text(x, (y0 + 104) * s, anchor="w", text=msg, fill="#5fd4e6", font=f(9))
+        else:
+            info = self.t("From {p} · S/F line", p=self._cardinal(wd_deg))
+            if self.src.get("IsOnTrack") is False:
+                info = self.t("Get in the car to see the wind")
+            c.create_text(x, (y0 + 104) * s, anchor="w", text=info, fill="#5c6670", font=f(8))
+
+    def _sec(self, v):
+        txt = f"{v:.2f}" if v < 1 else f"{v:.1f}"
+        return txt.replace(".", ",") if self.langue in ("fr", "it") else txt
+
+
+if __name__ == "__main__":
+    demo = "--demo" in sys.argv
+    auto = "--auto" in sys.argv
+    sortie_sans_console(DOSSIER)
+    if demo:
+        # la demo garde ses propres reglages : elle ne touche pas a votre config.json
+        F_CONFIG = os.path.join(DOSSIER, "demo_config.json")
+    verrou = None
+    if not demo:
+        verrou = verrou_instance(47833)            # une seule copie a la fois (autre port que Fuel et Tire)
+        if verrou is None:
+            # deja ouvert : on ramene simplement la premiere copie devant, sans message
+            if not demander_premier_plan(47833):
+                avertir_deja_ouvert("PapaBinZ Wind & Draft")   # seulement si elle ne repond pas
+            sys.exit(0)
+    o = Overlay(demo=demo, auto=auto)
+    if verrou is not None:
+        ecouter_premier_plan(verrou, lambda: setattr(o, "_demande_devant", True))
+    o.demarrer()

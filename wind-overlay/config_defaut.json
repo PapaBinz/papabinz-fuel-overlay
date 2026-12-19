@@ -1,0 +1,25 @@
+{
+  "affichage": {
+    "x": 200,
+    "y": 300,
+    "echelle": 1.0,
+    "opacite": 0.9,
+    "langue": "fr",
+    "verrou": false
+  },
+  "vent": {
+    "inverser_face_arriere": false,
+    "inverser_gauche_droite": false
+  },
+  "aspiration": {
+    "actif": true,
+    "forte_s": 0.35,
+    "faible_s": 1.0,
+    "vitesse_min_kmh": 100,
+    "air_libre_s": 2.0
+  },
+  "mise_a_jour": {
+    "actif": true,
+    "derniere_verif": 0
+  }
+}

@@ -40,6 +40,11 @@ This repository also has a free **tyre and damage overlay** in the [`tire-damage
 ## Also here: PapaBinZ Tire/Damage Overlay for Le Mans Ultimate
 The [`lmu-tire-damage-overlay`](lmu-tire-damage-overlay) folder has the same tyre and damage panel for **Le Mans Ultimate**. LMU publishes tyre wear, temperatures, dents and front / rear downforce live in its official shared memory, so this version shows the real values instead of estimates. It also shows a torn-off rear wing and punctures. See the [LMU Tire/Damage Overlay README](lmu-tire-damage-overlay/README.md), or download it from the [LMU Tire/Damage release](https://github.com/PapaBinz/papabinz-fuel-overlay/releases/tag/lmu-tire-v0.2). New in LMU 0.2: Italian display and voice. Tested in demo mode only so far.
 
+## Also here: PapaBinZ Wind & Draft for iRacing
+The [`wind-overlay`](wind-overlay) folder has **PapaBinZ Wind & Draft**: a top view of your car with live airflow lines that turn with your heading, the wind's head / tail and cross parts in km/h, and the draft from the car ahead (gap in seconds and metres, a green wake, a gauge, and the real speed gain compared with your own clean-air laps). iRacing gives one wind value for the whole track, measured at the start/finish line. See the [Wind & Draft README](wind-overlay/README.md), or download it from the [Wind & Draft 0.1 release](https://github.com/PapaBinz/papabinz-fuel-overlay/releases/tag/wind-v0.1). Tested in demo mode only so far.
+
+![PapaBinZ Wind & Draft (demo)](wind-overlay/screenshots/overview_en.png)
+
 ## iRacing-legal
 - It only reads the public telemetry from the **official iRacing SDK** (through [pyirsdk](https://github.com/kutu/pyirsdk)). It never reads hidden memory.
 - The only things it sends are the official pit commands (add X litres, uncheck fuel), the same ones RaceLab or Crew Chief use. iRacing only accepts them while you are in the car.
