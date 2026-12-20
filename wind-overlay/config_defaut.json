@@ -5,7 +5,8 @@
     "echelle": 1.0,
     "opacite": 0.9,
     "langue": "fr",
-    "verrou": false
+    "verrou": false,
+    "silhouette": "auto"
   },
   "vent": {
     "inverser_face_arriere": false,

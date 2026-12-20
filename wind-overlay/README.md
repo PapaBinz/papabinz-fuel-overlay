@@ -1,4 +1,4 @@
-# PapaBinZ Wind & Draft — for iRacing (v0.1)
+# PapaBinZ Wind & Draft — for iRacing (v0.2)
 
 Unofficial tool, not affiliated with or endorsed by iRacing.com Motorsport Simulations, LLC. iRacing is a trademark of iRacing.com Motorsport Simulations, LLC.
 
@@ -13,6 +13,9 @@ Unofficial tool, not affiliated with or endorsed by iRacing.com Motorsport Simul
 - Wind speed and its **head / tail / cross** components in km/h, plus the compass point it comes from.
 - **Slipstream** from the car ahead: gap in seconds and metres, a green wake between the cars, a vertical gauge, and the **real speed gain** compared with your own clean-air laps at the same spot on track.
 - "Side by side" when a car is next to you (no slipstream then).
+- **Car shape by category (new in 0.2):** GT, prototype, open-wheel or touring / stock car. In automatic mode it follows the car name, folder and class read from the official SDK (DriverInfo), for your car and for the car ahead. You can also pick it yourself: right-click > "Car shape". The shapes are generic PapaBinZ drawings, not iRacing or manufacturer images, and the shape is only a visual cue: the wind and draft numbers are the same for every car.
+
+![Car shapes: GT, prototype, open-wheel, touring / stock car (demo)](screenshots/silhouettes_en.png)
 
 ![Right-click menu](screenshots/menu_en.png)
 
@@ -43,7 +46,7 @@ Read-only: it uses only the official iRacing SDK (via pyirsdk). It never sends i
 
 ---
 
-# PapaBinZ Wind & Draft — pour iRacing (v0.1)
+# PapaBinZ Wind & Draft — pour iRacing (v0.2)
 
 Outil non officiel, non affilié à iRacing.com Motorsport Simulations, LLC et non approuvé par celle-ci. iRacing est une marque de commerce d'iRacing.com Motorsport Simulations, LLC.
 
@@ -56,6 +59,9 @@ Outil non officiel, non affilié à iRacing.com Motorsport Simulations, LLC et n
 - La vitesse du vent et ses composantes **de face / arrière / latérale** en km/h, avec le point cardinal d'où il vient.
 - L'**aspiration** derrière la voiture devant : écart en secondes et en mètres, sillage vert entre les voitures, jauge verticale, et le **gain réel de vitesse** par rapport à vos propres tours en air libre au même endroit de la piste.
 - « Côte à côte » quand une voiture est à votre hauteur (pas d'aspiration).
+- **Silhouette selon la catégorie (nouveau en 0.2) :** GT, prototype, monoplace ou tourisme / stock-car. En mode automatique, elle suit le nom, le dossier et la classe de la voiture lus dans le SDK officiel (DriverInfo), pour votre voiture et pour la voiture devant. Vous pouvez aussi la choisir vous-même : clic droit > « Silhouette de la voiture ». Ce sont des dessins génériques PapaBinZ, pas des images d'iRacing ni des constructeurs, et la silhouette n'est qu'un repère visuel : les chiffres du vent et de l'aspiration sont les mêmes pour toutes les voitures.
+
+![Silhouettes : GT, prototype, monoplace, tourisme / stock-car (démo)](screenshots/silhouettes_fr.png)
 
 ![Menu du clic droit](screenshots/menu_fr.png)
 

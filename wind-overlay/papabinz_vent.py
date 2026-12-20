@@ -40,7 +40,7 @@ from lancement_auto import (Visibilite, verrou_instance, avertir_deja_ouvert, so
                             demander_premier_plan, ecouter_premier_plan)
 from maj import VerifMaj
 
-VERSION = "0.1"
+VERSION = "0.2"
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 F_CONFIG = os.path.join(DOSSIER, "config.json")
 F_DEFAUT = os.path.join(DOSSIER, "config_defaut.json")
@@ -127,15 +127,22 @@ class SourceIRacing:
         """{CarIdx: numero} et voitures de securite, relus toutes les 10 s."""
         if time.time() - getattr(self, "_t_num", 0) > 10:
             self._t_num = time.time()
-            self._num, self._pace = {}, set()
+            self._num, self._pace, self._info = {}, set(), {}
             try:
                 for d in self.ir["DriverInfo"]["Drivers"]:
                     self._num[d["CarIdx"]] = str(d.get("CarNumber", d["CarIdx"]))
+                    self._info[d["CarIdx"]] = " ".join(str(d.get(c) or "") for c in
+                                                       ("CarScreenName", "CarPath", "CarClassShortName"))
                     if d.get("CarIsPaceCar") or d.get("IsSpectator"):
                         self._pace.add(d["CarIdx"])
             except Exception:
                 pass
         return self._num
+
+    def infos(self):
+        """{CarIdx: "nom chemin classe"} pour choisir la silhouette (DriverInfo, SDK officiel)."""
+        self.numeros()
+        return getattr(self, "_info", {})
 
     def pace_cars(self):
         self.numeros()
@@ -249,6 +256,11 @@ class SourceDemo:
     def numeros(self):
         return {0: "7", 1: "12"}
 
+    INFOS = {0: "McLaren 720S GT3 EVO mclaren720sgt3 GT3", 1: "Porsche 911 GT3 R (992) porsche992rgt3 GT3"}
+
+    def infos(self):
+        return self.INFOS
+
     def pace_cars(self):
         return set()
 
@@ -257,6 +269,10 @@ class SourceDemo:
 
     def vent_session(self):
         return "demo"
+
+
+NOMS_SILHOUETTES = (("gt", "GT (GT3, GT4, Porsche Cup)"), ("proto", "Prototype (GTP, LMP)"),
+                    ("formule", "Open-wheel (formula, IndyCar)"), ("tourisme", "Touring / stock car (MX-5, TCR, NASCAR)"))
 
 
 # ============================================================ overlay
@@ -345,6 +361,7 @@ class Overlay:
         self.var_asp = tk.BooleanVar(self.root, value=bool(self.cfg["aspiration"].get("actif", True)))
         self.var_face = tk.BooleanVar(self.root, value=bool(self.cfg["vent"].get("inverser_face_arriere")))
         self.var_lr = tk.BooleanVar(self.root, value=bool(self.cfg["vent"].get("inverser_gauche_droite")))
+        self.var_sil = tk.StringVar(self.root, value=self._choix_silhouette())
         self._construire_menu()
         self._redimensionner()
 
@@ -366,6 +383,11 @@ class Overlay:
                                   variable=self.var_verrou, command=self._basculer_verrou)
         self.menu.add_command(label=t("More transparent"), command=lambda: self._opacite(-0.08))
         self.menu.add_command(label=t("Less transparent"), command=lambda: self._opacite(0.08))
+        forme = tk.Menu(self.menu, tearoff=0)
+        for cle, nom in (("auto", "Automatic (from the car category)"),) + NOMS_SILHOUETTES:
+            forme.add_radiobutton(label=t(nom), value=cle, variable=self.var_sil,
+                                  command=lambda c=cle: self._choisir_silhouette(c))
+        self.menu.add_cascade(label=t("Car shape"), menu=forme)
         self.menu.add_separator()
         self.menu.add_checkbutton(label=t("Slipstream: on / off"), variable=self.var_asp,
                                   command=self._basculer_asp)
@@ -476,6 +498,34 @@ class Overlay:
 
     def _menu(self, e):
         self.menu.tk_popup(e.x_root, e.y_root)
+
+    # ---------------------------------------------------- silhouette de la voiture
+    def _choix_silhouette(self):
+        v = self.cfg["affichage"].get("silhouette", "auto")
+        return v if v in ("auto",) + dessin_voiture.CATEGORIES else "auto"
+
+    def _silhouette(self, idx):
+        """Categorie d'une voiture d'apres DriverInfo (nom, dossier, classe). Inconnue -> la votre."""
+        cat = dessin_voiture.categorie(self.src.infos().get(idx, ""))
+        return cat or self._silhouette_joueur()
+
+    def _silhouette_joueur(self):
+        choix = self._choix_silhouette()
+        if choix != "auto":
+            return choix
+        return dessin_voiture.categorie(self.src.infos().get(self.src.get("PlayerCarIdx"), ""), self.voiture) or "gt"
+
+    def _nom_silhouette(self, cle):
+        return self.t(dict(NOMS_SILHOUETTES).get(cle, "GT (GT3, GT4, Porsche Cup)"))
+
+    def _choisir_silhouette(self, cle):
+        self.cfg["affichage"]["silhouette"] = cle
+        self.var_sil.set(cle)
+        sauver_json(F_CONFIG, self.cfg)
+        if cle == "auto":
+            self._message(self.t("Car shape: {n} (automatic)", n=self._nom_silhouette(self._silhouette_joueur())), 4)
+        else:
+            self._message(self.t("Car shape: {n}", n=self._nom_silhouette(cle)), 4)
 
     def _basculer_asp(self):
         r = self.cfg["aspiration"]
@@ -616,6 +666,9 @@ class Overlay:
                 self.voiture, self.piste = vp
                 if not self.demo:
                     self.asp.reinitialiser()
+                if vp[0] and self._choix_silhouette() == "auto":
+                    self._message(self.t("Car shape: {n} (automatic)",
+                                         n=self._nom_silhouette(self._silhouette_joueur())), 4)
         wd, wv, yaw = self.src.get("WindDir"), self.src.get("WindVel"), self.src.get("YawNorth")
         if wd is None or wv is None or yaw is None:
             self.vent = None
@@ -695,8 +748,10 @@ class Overlay:
         if devant:
             num = self.src.numeros().get(e["idx"], "")
             dessin_voiture.dessiner(c, self._tr(self.CX, self.CY + devant[0] * self.K), self.K * s,
-                                    carrosserie="#4a6fa5", bord="#8fb3e6", numero=num)
-        dessin_voiture.dessiner(c, tr, self.K * s, numero=self.src.numeros().get(self.src.get("PlayerCarIdx"), "7"))
+                                    carrosserie="#4a6fa5", bord="#8fb3e6", numero=num,
+                                    silhouette=self._silhouette(e["idx"]))
+        dessin_voiture.dessiner(c, tr, self.K * s, numero=self.src.numeros().get(self.src.get("PlayerCarIdx"), "7"),
+                                silhouette=self._silhouette_joueur())
         if not calme:
             self._cote_frappe(tr, rel, kmh)
         if devant:
@@ -779,7 +834,7 @@ class Overlay:
         wx, wy = ecoulement.direction_air(rel)
         coul = "#fff3a0" if kmh < 8 else self.JAUNE if kmh < 18 else "#ff9a1f"
         larg = 3 if kmh < 8 else 4 if kmh < 18 else 5
-        for m in dessin_voiture.contour_cote_frappe(wx, wy):
+        for m in dessin_voiture.contour_cote_frappe(wx, wy, silhouette=self._silhouette_joueur()):
             pts = [v for p in m for v in tr(*p)]
             c.create_line(*pts, fill="#05070a", width=(larg + 4) * s * 0.8, capstyle="round", joinstyle="round")
             c.create_line(*pts, fill=coul, width=larg * s * 0.8, capstyle="round", joinstyle="round")
