@@ -41,7 +41,7 @@ from lancement_auto import (Visibilite, verrou_instance, avertir_deja_ouvert, so
                             demander_premier_plan, ecouter_premier_plan)
 from maj import VerifMaj
 
-VERSION = "0.3.1"
+VERSION = "0.3.3"
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 F_CONFIG = os.path.join(DOSSIER, "config.json")
 F_DEFAUT = os.path.join(DOSSIER, "config_defaut.json")
@@ -287,6 +287,7 @@ class Overlay:
     CYAN = "#7fd6ff"
     VERT = "#3ee6a8"
     JAUNE = "#ffd23c"
+    TITRE_VENT = "#7fd6ff"     # 0.3.2 : bleu clair au lieu du jaune
     W0, H0 = 300, 430
     K = 0.42                  # echelle du dessin de la voiture
     CX, CY = 150, 236         # centre de votre voiture (avant l'echelle d'affichage)
@@ -939,14 +940,37 @@ class Overlay:
                               arrowshape=(7 * s, 8 * s, 3 * s))
 
     def _cote_frappe(self, tr, rel, kmh):
+        """0.3.3 : plus de contour en couleur. De minuscules fleches blanches arrivent sur le cote
+        de la voiture que le vent frappe ; plus le vent est fort, plus elles sont longues."""
+        import math
         c, s = self.canvas, self.echelle
         wx, wy = ecoulement.direction_air(rel)
-        coul = "#fff3a0" if kmh < 8 else self.JAUNE if kmh < 18 else "#ff9a1f"
-        larg = 3 if kmh < 8 else 4 if kmh < 18 else 5
-        for m in dessin_voiture.contour_cote_frappe(wx, wy, silhouette=self._silhouette_joueur()):
-            pts = [v for p in m for v in tr(*p)]
-            c.create_line(*pts, fill="#05070a", width=(larg + 4) * s * 0.8, capstyle="round", joinstyle="round")
-            c.create_line(*pts, fill=coul, width=larg * s * 0.8, capstyle="round", joinstyle="round")
+        morceaux = dessin_voiture.contour_cote_frappe(wx, wy, ecart=4.0, seuil=0.6,
+                                                      silhouette=self._silhouette_joueur())
+        longueur = 14 if kmh < 8 else 19 if kmh < 18 else 24     # unites du dessin de voiture
+        pas = 46                                                 # une fleche tous les 30 unites de contour
+        coul = "#ffffff"
+        larg = max(2, round(2.0 * s))
+        fond = "#05070a"          # fin bord sombre : la fleche se voit sur la carrosserie comme sur le fond
+        for m in morceaux:
+            # points espaces regulierement le long du morceau, en evitant les extremites
+            dist, total = [0.0], 0.0
+            for a, b in zip(m, m[1:]):
+                total += math.dist(a, b)
+                dist.append(total)
+            if total < 8:
+                continue
+            n = max(1, int(total // pas))
+            for k in range(n):
+                cible = total * (k + 0.5) / n
+                idx = next(i for i, d in enumerate(dist) if d >= cible)
+                px, py = m[idx]
+                x1, y1 = tr(px - wx * longueur, py - wy * longueur)
+                x2, y2 = tr(px, py)
+                c.create_line(x1, y1, x2, y2, fill=fond, width=larg + 2 * s, arrow="last",
+                              arrowshape=(9 * s, 10 * s, 5 * s), capstyle="round")
+                c.create_line(x1, y1, x2, y2, fill=coul, width=larg, arrow="last",
+                              arrowshape=(7 * s, 8 * s, 3.5 * s), capstyle="round")
 
     def _jauge(self, e):
         c, s = self.canvas, self.echelle
@@ -1046,7 +1070,8 @@ class Overlay:
             p2 = self.t("Cross {c} km/h from the right" if lat >= 0 else "Cross {c} km/h from the left",
                         c=f"{abs(lat):.0f}")
             l2 = f"{p1} · {p2}"
-        self._texte_ajuste(x, (y0 + 16) * s, l1, self.JAUNE, 13, "bold")
+        # titre du vent en bleu clair (couleur de l'air), pour ne pas le confondre avec le faisceau jaune
+        self._texte_ajuste(x, (y0 + 16) * s, l1, self.TITRE_VENT, 13, "bold")
         self._texte_ajuste(x, (y0 + 36) * s, l2, self.GRIS, 9)
         # aspiration
         l3, c3, l4, c4 = "", self.GRIS, "", self.GRIS

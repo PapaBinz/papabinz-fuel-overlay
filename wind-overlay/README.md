@@ -1,4 +1,4 @@
-# PapaBinZ Wind & Draft — for iRacing (v0.3.1)
+# PapaBinZ Wind & Draft — for iRacing (v0.3.3)
 
 Unofficial tool, not affiliated with or endorsed by iRacing.com Motorsport Simulations, LLC. iRacing is a trademark of iRacing.com Motorsport Simulations, LLC.
 
@@ -15,6 +15,8 @@ Unofficial tool, not affiliated with or endorsed by iRacing.com Motorsport Simul
 - "Side by side" when a car is next to you (no slipstream then).
 - **Car shape by category (new in 0.2):** GT, prototype, open-wheel or touring / stock car. In automatic mode it follows the car name, folder and class read from the official SDK (DriverInfo), for your car and for the car ahead. You can also pick it yourself: right-click > "Car shape". The shapes are generic PapaBinZ drawings, not iRacing or manufacturer images, and the shape is only a visual cue: the wind and draft numbers are the same for every car.
 
+- **Wind arrows (new in 0.3.3):** the side of your car hit by the wind is no longer outlined in colour. Instead, small white arrows with a thin dark edge land on that side, easy to see at a glance on track; the stronger the wind, the longer the arrows. The yellow, orange and red are now used only for the slipstream.
+- **Wind title in light blue (new in 0.3.2):** the wind line ("Wind 24 km/h · front right") is now light blue, the colour of the air lines, so it is never confused with the yellow slipstream.
 - **Slipstream in colours (new in 0.3.1):** the slipstream beam is wider and changes colour with the gap: yellow for a light slipstream (about 1.0 s), then orange, then red for a strong slipstream (0.2 s and closer). The gauge and the slipstream text use the same colour. No slipstream (clean air, side by side or too slow) = no colour at all: no beam, grey gauge. Right-click > "Slipstream colours: yellow > orange > red" brings back the green of 0.3.
 - **Sharp, smooth drawing (new in 0.3):** the car, the air lines and the slipstream are drawn with smooth (anti-aliased) edges, the slipstream fades out in a soft gradient, and the cars have a light drop shadow and reflections (light from the top left). The air lines are also more discreet (thinner, darker) so the car and the numbers stand out; right-click > "Discreet air lines" brings back the brighter lines. The overlay is now also sharp when Windows display scaling is 125 % or 150 % (before, Windows enlarged it like a photo, so it looked blurry). Right-click > "Smooth drawing" turns it on or off. It uses the free Pillow image library: `installer.bat` installs it, and `lancer.bat` installs it once by itself if it is missing. Without Pillow, the overlay still works with the basic drawing of 0.2. Safety net: if smooth drawing ever takes too long (very busy computer), the overlay goes back to the basic drawing by itself so it never takes frames per second away from iRacing. The draw time is written in `diagnostic.txt`.
 
@@ -49,7 +51,7 @@ Read-only: it uses only the official iRacing SDK (via pyirsdk). It never sends i
 
 ---
 
-# PapaBinZ Wind & Draft — pour iRacing (v0.3.1)
+# PapaBinZ Wind & Draft — pour iRacing (v0.3.3)
 
 Outil non officiel, non affilié à iRacing.com Motorsport Simulations, LLC et non approuvé par celle-ci. iRacing est une marque de commerce d'iRacing.com Motorsport Simulations, LLC.
 
@@ -64,6 +66,8 @@ Outil non officiel, non affilié à iRacing.com Motorsport Simulations, LLC et n
 - « Côte à côte » quand une voiture est à votre hauteur (pas d'aspiration).
 - **Silhouette selon la catégorie (nouveau en 0.2) :** GT, prototype, monoplace ou tourisme / stock-car. En mode automatique, elle suit le nom, le dossier et la classe de la voiture lus dans le SDK officiel (DriverInfo), pour votre voiture et pour la voiture devant. Vous pouvez aussi la choisir vous-même : clic droit > « Silhouette de la voiture ». Ce sont des dessins génériques PapaBinZ, pas des images d'iRacing ni des constructeurs, et la silhouette n'est qu'un repère visuel : les chiffres du vent et de l'aspiration sont les mêmes pour toutes les voitures.
 
+- **Flèches de vent (nouveau en 0.3.3) :** le côté de votre voiture frappé par le vent n'est plus entouré de couleur. À la place, de petites flèches blanches à fin bord sombre arrivent sur ce côté, visibles d'un coup d'œil en piste; plus le vent est fort, plus elles sont longues. Le jaune, l'orange et le rouge servent maintenant seulement à l'aspiration.
+- **Titre du vent en bleu clair (nouveau en 0.3.2) :** la ligne du vent (« Vent 24 km/h · avant droit ») est maintenant bleu clair, la couleur des lignes d'air, pour ne jamais la confondre avec l'aspiration jaune.
 - **Aspiration en couleurs (nouveau en 0.3.1) :** le faisceau de l'aspiration est plus large et change de couleur selon l'écart : jaune pour une aspiration faible (environ 1,0 s), puis orange, puis rouge pour une aspiration forte (0,2 s et moins). La jauge et le texte de l'aspiration prennent la même couleur. Sans aspiration (air libre, côte à côte ou trop lent) = aucune couleur : pas de faisceau, jauge grise. Clic droit > « Couleurs de l'aspiration : jaune > orange > rouge » pour revenir au vert de la 0.3.
 - **Dessin net et lissé (nouveau en 0.3) :** la voiture, les lignes d'air et l'aspiration sont dessinées avec des bords lissés (sans escaliers), le sillage s'estompe en dégradé doux, et les voitures ont une ombre légère et des reflets (lumière venant d'en haut à gauche). Les lignes d'air sont aussi plus discrètes (plus fines et plus sombres) pour que la voiture et les chiffres ressortent; clic droit > « Lignes d'air discrètes » pour revenir aux lignes vives. L'overlay est aussi net quand la mise à l'échelle de Windows est à 125 % ou 150 % (avant, Windows l'agrandissait comme une photo, d'où le flou). Clic droit > « Dessin lissé » pour l'activer ou le couper. Il utilise la bibliothèque d'images gratuite Pillow : `installer.bat` l'installe, et `lancer.bat` l'installe une seule fois tout seul si elle manque. Sans Pillow, l'overlay marche quand même avec le dessin de base de la 0.2. Garde-fou : si le dessin lissé prend un jour trop de temps (ordinateur très occupé), l'overlay revient tout seul au dessin de base pour ne jamais enlever d'images par seconde à iRacing. Le temps de dessin est écrit dans `diagnostic.txt`.
 
