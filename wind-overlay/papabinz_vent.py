@@ -18,6 +18,9 @@ Donnees lues :
   TrackTempCrew, Precipitation
                           temperature de la piste et pluie qui tombe maintenant (0.3.4, coins du haut)
                           iRacing ne donne aucune prevision ni "risque de pluie" dans le SDK.
+  Skies, SolarAltitude, YawRate
+                          ciel (0 degage ... 3 couvert), hauteur du soleil, rotation de la voiture
+                          (0.3.7 : dessin meteo et indicateur Face / Arriere / Cote)
 
 Lancement :   python papabinz_vent.py          (avec iRacing)
               python papabinz_vent.py --demo   (simulation, sans iRacing)
@@ -44,11 +47,12 @@ from lancement_auto import (Visibilite, verrou_instance, avertir_deja_ouvert, so
                             demander_premier_plan, ecouter_premier_plan)
 from maj import VerifMaj
 
-VERSION = "0.3.6"
+VERSION = "0.3.7"
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 F_CONFIG = os.path.join(DOSSIER, "config.json")
 F_DEFAUT = os.path.join(DOSSIER, "config_defaut.json")
 F_DIAG = os.path.join(DOSSIER, "diagnostic.txt")
+D_IMAGES = os.path.join(DOSSIER, "images")
 WINDOWS = sys.platform.startswith("win")
 POLICE = "Segoe UI" if WINDOWS else "helvetica"
 
@@ -243,14 +247,17 @@ class SourceDemo:
         self.dist += self.v * dt
         mon_pct = (self.dist % self.LONGUEUR) / self.LONGUEUR
         self.vals = {
-            "WindDir": math.radians(45.0), "WindVel": 6.0 + 0.8 * math.sin(t / 7.0),
+            "WindDir": math.radians(30.0), "WindVel": 6.0 + 0.8 * math.sin(t / 7.0),
             "YawNorth": math.radians(cap), "Speed": self.v, "IsOnTrack": True,
             "PlayerCarIdx": 0, "CarIdxLapDistPct": [mon_pct, (mon_pct + ecart / self.LONGUEUR) % 1.0],
             "CarIdxTrackSurface": [3, 3], "CarIdxOnPitRoad": [False, False],
             "CarLeftRight": 3 if 35 <= c < 40 else 1,
             "TrackTempCrew": 31.0 + 1.5 * math.sin(t / 30.0),
             "Precipitation": max(0.0, math.sin((t - 20.0) / 12.0)) * 0.35 if t > 20 else 0.0,
+            "SolarAltitude": 0.6,
         }
+        # ciel de la demo : soleil, puis nuageux, puis couvert quand il pleut
+        self.vals["Skies"] = 3 if self.vals["Precipitation"] > 0 else (1 if (t // 40) % 2 == 0 else 2)
         return True
 
     def get(self, nom):
@@ -319,6 +326,11 @@ class Overlay:
         self._t_diag = 0.0
         self.vent = None           # (angle relatif lisse en degres, vitesse km/h)
         self._vx = self._vy = None
+        self.indic = None            # 0.3.7 : "head" / "tail" / "left" / "right", fige en virage
+        self._indic_cand = (None, 0.0)
+        self._yaw_prec = None
+        self._t_droit = 0.0
+        self._images = {}
         self.message = ("", 0.0)
         a = self.cfg["affichage"]
         self.ech = a.get("echelle", 1.0)        # taille choisie (100 % = taille normale)
@@ -391,6 +403,7 @@ class Overlay:
         self.var_meteo = tk.BooleanVar(self.root, value=bool(self.cfg["affichage"].get("meteo_coins", True)))
         self.var_chaleur = tk.BooleanVar(self.root, value=bool(self.cfg["aspiration"].get("couleurs_chaleur", True)))
         self.var_discret = tk.BooleanVar(self.root, value=bool(self.cfg["affichage"].get("lignes_discretes", True)))
+        self.var_lignes = tk.BooleanVar(self.root, value=bool(self.cfg["affichage"].get("lignes_vent", False)))
         self._construire_menu()
         self._redimensionner()
 
@@ -420,6 +433,8 @@ class Overlay:
         self.menu.add_checkbutton(label=t("Smooth drawing (sharper edges)"), variable=self.var_lisse,
                                   command=self._basculer_lisse,
                                   state="normal" if rendu.PILLOW else "disabled")
+        self.menu.add_checkbutton(label=t("Air lines and arrows around the car (old display)"),
+                                  variable=self.var_lignes, command=self._basculer_lignes)
         self.menu.add_checkbutton(label=t("Discreet air lines"), variable=self.var_discret,
                                   command=self._basculer_discret)
         self.menu.add_separator()
@@ -475,6 +490,12 @@ class Overlay:
         a = self.cfg["affichage"]
         a["lignes_discretes"] = not a.get("lignes_discretes", True)
         self.var_discret.set(a["lignes_discretes"])
+        sauver_json(F_CONFIG, self.cfg)
+
+    def _basculer_lignes(self):
+        a = self.cfg["affichage"]
+        a["lignes_vent"] = not a.get("lignes_vent", False)
+        self.var_lignes.set(a["lignes_vent"])
         sauver_json(F_CONFIG, self.cfg)
 
     def _basculer_lisse(self):
@@ -747,6 +768,7 @@ class Overlay:
             self._vx += 0.25 * (ux - self._vx)
             self._vy += 0.25 * (uy - self._vy)
         self.vent = (math.degrees(math.atan2(self._vx, self._vy)), wv * 3.6, math.degrees(wd) % 360.0)
+        self._indicateur(rel, yaw, maint)
         if self.cfg["aspiration"].get("actif", True):
             self.asp.mesurer(self.src, self.src.longueur_piste_km(), self.src.pace_cars())
         else:
@@ -765,7 +787,128 @@ class Overlay:
                 return "n/a" if v is None else (f"{v:.3f}" if isinstance(v, float) else str(v))
             self._diag(f"weather raw | Precipitation {brut('Precipitation')} | TrackWetness {brut('TrackWetness')} | "
                        f"WeatherDeclaredWet {brut('WeatherDeclaredWet')} | TrackTempCrew {brut('TrackTempCrew')} | "
-                       f"TrackTemp {brut('TrackTemp')} | AirTemp {brut('AirTemp')} | shown: rain {'n/a' if self._pluie_pct() is None else f'{self._pluie_pct():.0f} %'}")
+                       f"TrackTemp {brut('TrackTemp')} | AirTemp {brut('AirTemp')} | Skies {brut('Skies')} | "
+                       f"SolarAltitude {brut('SolarAltitude')} | indicator {self.indic} | picture {self._meteo_dessin()} | shown: rain {'n/a' if self._pluie_pct() is None else f'{self._pluie_pct():.0f} %'}")
+
+    # 0.3.7 : indicateur Face / Arriere / Cote, change seulement en ligne droite
+    INDIC_DELAI_S = 2.0          # le nouvel etat doit durer 2 s avant d'etre affiche
+    INDIC_ROTATION_MAX = 4.0     # degres par seconde : au-dessus, la voiture tourne (virage)
+    INDIC_MARGE = 10.0           # degres de marge autour des limites (evite le va-et-vient)
+    INDIC_VENT_MIN = 8.0         # km/h : en dessous, aucun dessin (sauf pluie ou nuage calme)
+    INDIC_VENT_CALME = 8.0       # km/h : jour sans pluie, ciel degage, moins de 8 km/h -> nuage souriant sans souffle
+
+    @staticmethod
+    def _secteur_indic(rel, actuel=None, marge=0.0):
+        """Face : vent a moins de 45 degres du nez. Arriere : a plus de 135 degres. Sinon cote.
+        rel > 0 = vent qui vient de la droite. Avec une marge, l'etat actuel est garde pres des limites."""
+        a = abs(rel)
+        if actuel == "head" and a <= 45 + marge:
+            return "head"
+        if actuel == "tail" and a >= 135 - marge:
+            return "tail"
+        if actuel in ("left", "right") and 45 - marge < a < 135 + marge and (rel < 0) == (actuel == "left"):
+            return actuel
+        if a <= 45:
+            return "head"
+        if a >= 135:
+            return "tail"
+        return "right" if rel > 0 else "left"
+
+    def _indicateur(self, rel, yaw, maint):
+        """Lecture seule : rel = vent par rapport au nez (non lisse), yaw = YawNorth.
+        La rotation vient de YawRate (SDK) ou, a defaut, de la variation de YawNorth."""
+        rot = self.src.get("YawRate")
+        if isinstance(rot, (int, float)):
+            rot = abs(math.degrees(rot))
+        elif self._yaw_prec is not None and maint > self._yaw_prec[1]:
+            d = (math.degrees(yaw - self._yaw_prec[0]) + 180.0) % 360.0 - 180.0
+            rot = abs(d) / (maint - self._yaw_prec[1])
+        else:
+            rot = 0.0
+        self._yaw_prec = (yaw, maint)
+        vitesse = (self.src.get("Speed") or 0.0) * 3.6
+        if rot <= self.INDIC_ROTATION_MAX and vitesse > 40:
+            self._t_droit = self._t_droit or maint
+        else:
+            self._t_droit = 0.0
+        nouveau = self._secteur_indic(rel, self.indic, self.INDIC_MARGE)
+        if self.indic is None:
+            self.indic = nouveau          # premiere lecture : affichee tout de suite
+            self._indic_cand = (None, 0.0)
+            return
+        if nouveau == self.indic:
+            self._indic_cand = (None, 0.0)
+            return
+        if not self._t_droit:
+            self._indic_cand = (None, 0.0)   # en virage : on garde l'etat affiche
+            return
+        cand, t0 = self._indic_cand
+        if cand != nouveau:
+            self._indic_cand = (nouveau, maint)
+        elif maint - t0 >= self.INDIC_DELAI_S:
+            self.indic = nouveau
+            self._indic_cand = (None, 0.0)
+
+    def _meteo_dessin(self):
+        """Toujours un nuage : c'est un repere visuel qui se lit plus vite que des mots.
+        Pluie qui tombe maintenant (Precipitation) -> nuage gris avec pluie.
+        Ciel tres nuageux ou couvert (Skies 2 ou 3) -> nuage gris.
+        Nuit (SolarAltitude negative) -> nuage gris (pas de soleil la nuit).
+        Sinon (ciel degage, peu nuageux, ou ciel non donne par iRacing) -> nuage avec soleil."""
+        pct = self._pluie_pct()
+        if pct is not None and pct >= 1:
+            return "pluie"
+        ciel = self.src.get("Skies")
+        if isinstance(ciel, (int, float)) and not isinstance(ciel, bool) and 2 <= ciel <= 3:
+            return "nuageux"
+        sol = self.src.get("SolarAltitude")
+        if isinstance(sol, (int, float)) and not isinstance(sol, bool) and sol < 0:
+            return "nuageux"
+        return "soleil"
+
+    def _image(self, nom, hauteur):
+        if not rendu.PILLOW:
+            return None
+        cle = (nom, int(hauteur))
+        if cle not in self._images:
+            try:
+                from PIL import Image
+                im = Image.open(os.path.join(D_IMAGES, f"meteo_{nom}.png")).convert("RGBA")
+                # dans une boite de 64 de large x 76 de haut (x echelle) : ni sur le faisceau, ni sur la jauge
+                f = min(hauteur / im.height, hauteur * 0.84 / im.width)
+                taille = (max(1, int(round(im.width * f))), max(1, int(round(im.height * f))))
+                self._images[cle] = im.resize(taille, Image.LANCZOS)
+            except Exception as e:
+                self._diag(f"image {nom}: {e!r}")
+                self._images[cle] = None
+        return self._images[cle]
+
+    def _dessiner_indicateur(self, kmh, calme):
+        """A droite de la voiture : dessin meteo (vent >= 8 km/h, ou pluie a toute vitesse de vent), mot, km/h."""
+        if self.indic is None:
+            return
+        c, s = self.canvas, self.echelle
+        cx = 228
+        kmh_aff = round(kmh)      # les seuils suivent le chiffre affiche (7,6 km/h affiche 8 = 8 km/h)
+        if calme:
+            mot, coul = self.t("CALM"), self.GRIS
+        else:
+            mot = self.t({"head": "HEAD", "tail": "TAIL", "left": "SIDE L", "right": "SIDE R"}[self.indic])
+            coul = self.TITRE_VENT if kmh_aff >= self.INDIC_VENT_MIN else self.GRIS
+        # toujours un nuage. Vent sous 8 km/h : nuage souriant qui ne souffle pas (avec soleil ou gris).
+        nom = self._meteo_dessin()
+        if nom == "soleil" and kmh_aff < self.INDIC_VENT_CALME:
+            nom = "calme"
+        elif nom == "nuageux" and kmh_aff < self.INDIC_VENT_CALME:
+            nom = "calme_gris"
+        if nom:
+            h = 76 * s
+            im = self._image(nom, h)
+            if im is not None:
+                c.coller_image(cx * s - im.width / 2, 237 * s - im.height, im, (nom, im.size))
+        c.create_text(cx * s, 247 * s, text=mot, font=(POLICE, int(12 * s), "bold"), fill="#05070a")
+        c.create_text(cx * s, 246 * s, text=mot, font=(POLICE, int(12 * s), "bold"), fill=coul)
+        c.create_text(cx * s, 265 * s, text=f"{kmh:.0f} km/h", font=(POLICE, int(9 * s), "bold"), fill=self.TEXTE)
 
     def _cardinal(self, deg):
         return POINTS_CARDINAUX[self.langue][int(((deg % 360) + 22.5) // 45) % 8]
@@ -837,7 +980,9 @@ class Overlay:
             self._sillage(tr, devant[1], devant[2], self._coul_asp(e), True)
         # lignes d'air
         sil = (devant[1], devant[1] + devant[2]) if aspire else None
-        self._lignes(tr, 0.0 if calme else rel, calme, sil, self._coul_asp(e) if aspire else None)
+        lignes = bool(self.cfg["affichage"].get("lignes_vent", False))
+        if lignes:
+            self._lignes(tr, 0.0 if calme else rel, calme, sil, self._coul_asp(e) if aspire else None)
         if devant:
             num = self.src.numeros().get(e["idx"], "")
             dessin_voiture.dessiner(c, self._tr(self.CX, self.CY + devant[0] * self.K), self.K * s,
@@ -845,7 +990,7 @@ class Overlay:
                                     silhouette=self._silhouette(e["idx"]))
         dessin_voiture.dessiner(c, tr, self.K * s, numero=self.src.numeros().get(self.src.get("PlayerCarIdx"), "7"),
                                 silhouette=self._silhouette_joueur())
-        if not calme:
+        if lignes and not calme:
             self._cote_frappe(tr, rel, kmh)
         if devant:
             yc, arriere, longueur, ecart_d = devant
@@ -859,6 +1004,7 @@ class Overlay:
         if e is not None:
             self._jauge(e)
         self._meteo()
+        self._dessiner_indicateur(kmh, calme)
         self._entete()
         self._textes(rel, kmh, wd_deg, calme, e)
 

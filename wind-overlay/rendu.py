@@ -256,6 +256,27 @@ class Toile:
                     for x, y in (m[0], m[-1]):
                         self._draw.ellipse((x - r, y - r, x + r, y + r), fill=fill)
 
+    def coller_image(self, x, y, image, cle):
+        """0.3.7 : colle une image RGBA (Pillow) dont le coin haut gauche est en (x, y), en pixels d'ecran.
+        Dessin lisse : collee dans l'image sur-echantillonnee. Dessin de base : image Tkinter gardee
+        en memoire (cle) pour ne pas la recreer a chaque image."""
+        if not PILLOW or image is None:
+            return
+        if self.lisse:
+            s = self.ss
+            grande = getattr(self, "_cache_ss", {}).get(cle)
+            if grande is None:
+                grande = image.resize((image.width * s, image.height * s), Image.LANCZOS)
+                self._cache_ss = getattr(self, "_cache_ss", {})
+                self._cache_ss[cle] = grande
+            self._img.paste(grande, (int(x * s), int(y * s)), grande)
+            return
+        photos = self.__dict__.setdefault("_photos", {})
+        ph = photos.get(cle)
+        if ph is None:
+            ph = photos[cle] = ImageTk.PhotoImage(image)
+        return self.c.create_image(int(x), int(y), anchor="nw", image=ph)
+
     def create_arc(self, *a, start=0, extent=90, style="pieslice", outline="black", width=1, fill="", **kw):
         if not self.lisse:
             return self.c.create_arc(*a, start=start, extent=extent, style=style, outline=outline,

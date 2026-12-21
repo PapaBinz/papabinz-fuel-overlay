@@ -9,7 +9,8 @@
     "silhouette": "auto",
     "dessin_lisse": true,
     "lignes_discretes": true,
-    "meteo_coins": true
+    "meteo_coins": true,
+    "lignes_vent": false
   },
   "vent": {
     "inverser_face_arriere": false,
