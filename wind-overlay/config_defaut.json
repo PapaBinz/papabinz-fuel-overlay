@@ -19,7 +19,8 @@
     "forte_s": 0.35,
     "faible_s": 1.0,
     "vitesse_min_kmh": 100,
-    "air_libre_s": 2.0
+    "air_libre_s": 2.0,
+    "couleurs_chaleur": true
   },
   "mise_a_jour": {
     "actif": true,

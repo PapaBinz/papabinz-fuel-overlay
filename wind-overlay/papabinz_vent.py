@@ -41,7 +41,7 @@ from lancement_auto import (Visibilite, verrou_instance, avertir_deja_ouvert, so
                             demander_premier_plan, ecouter_premier_plan)
 from maj import VerifMaj
 
-VERSION = "0.3"
+VERSION = "0.3.1"
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 F_CONFIG = os.path.join(DOSSIER, "config.json")
 F_DEFAUT = os.path.join(DOSSIER, "config_defaut.json")
@@ -382,6 +382,7 @@ class Overlay:
         self.var_lr = tk.BooleanVar(self.root, value=bool(self.cfg["vent"].get("inverser_gauche_droite")))
         self.var_sil = tk.StringVar(self.root, value=self._choix_silhouette())
         self.var_lisse = tk.BooleanVar(self.root, value=self.canvas.lisse)
+        self.var_chaleur = tk.BooleanVar(self.root, value=bool(self.cfg["aspiration"].get("couleurs_chaleur", True)))
         self.var_discret = tk.BooleanVar(self.root, value=bool(self.cfg["affichage"].get("lignes_discretes", True)))
         self._construire_menu()
         self._redimensionner()
@@ -417,6 +418,8 @@ class Overlay:
         self.menu.add_separator()
         self.menu.add_checkbutton(label=t("Slipstream: on / off"), variable=self.var_asp,
                                   command=self._basculer_asp)
+        self.menu.add_checkbutton(label=t("Slipstream colours: yellow > orange > red"), variable=self.var_chaleur,
+                                  command=self._basculer_chaleur)
         self.menu.add_checkbutton(label=t("Wind check: flip head / tail"), variable=self.var_face,
                                   command=lambda: self._basculer_vent("inverser_face_arriere"))
         self.menu.add_checkbutton(label=t("Wind check: flip left / right"), variable=self.var_lr,
@@ -452,6 +455,12 @@ class Overlay:
         self._redimensionner()
         self._sauver_position()
         self._message(self.t("Size {p} %", p=int(round(self.ech * 100))), 2)
+
+    def _basculer_chaleur(self):
+        a = self.cfg["aspiration"]
+        a["couleurs_chaleur"] = not a.get("couleurs_chaleur", True)
+        self.var_chaleur.set(a["couleurs_chaleur"])
+        sauver_json(F_CONFIG, self.cfg)
 
     def _basculer_discret(self):
         a = self.cfg["affichage"]
@@ -804,12 +813,15 @@ class Overlay:
             ecart_d = 14 + g * 150                       # ecart dessine (pas a l'echelle)
             yc = -(280 + ecart_d)
             arriere = yc + 140
-            longueur = ecart_d + 240 if e["niveau"] else ecart_d * 0.55
+            longueur = ecart_d + 330 if e["niveau"] else ecart_d * 0.55
             devant = (yc, arriere, longueur, ecart_d)
-            self._sillage(tr, arriere, longueur)
+        # aucune couleur sans aspiration : le sillage n'est dessine que s'il y a une vraie aspiration
+        aspire = bool(devant) and bool(e["niveau"]) and not e.get("lent")
+        if aspire:
+            self._sillage(tr, devant[1], devant[2], self._coul_asp(e), True)
         # lignes d'air
-        sil = devant and (devant[1], devant[1] + devant[2])
-        self._lignes(tr, 0.0 if calme else rel, calme, sil)
+        sil = (devant[1], devant[1] + devant[2]) if aspire else None
+        self._lignes(tr, 0.0 if calme else rel, calme, sil, self._coul_asp(e) if aspire else None)
         if devant:
             num = self.src.numeros().get(e["idx"], "")
             dessin_voiture.dessiner(c, self._tr(self.CX, self.CY + devant[0] * self.K), self.K * s,
@@ -832,17 +844,41 @@ class Overlay:
         self._entete()
         self._textes(rel, kmh, wd_deg, calme, e)
 
-    def _sillage(self, tr, y0, longueur):
-        """Zone d'air calme derriere la voiture devant (vert, de plus en plus pale)."""
+    # largeur du sillage dessine (demi-largeur au debut et a la fin, unites du dessin de voiture)
+    SILLAGE_L0, SILLAGE_L1 = 48, 100
+
+    @staticmethod
+    def _melange(c1, c2, t):
+        a = [int(c1[i:i + 2], 16) for i in (1, 3, 5)]
+        b = [int(c2[i:i + 2], 16) for i in (1, 3, 5)]
+        return "#%02x%02x%02x" % tuple(int(round(x + (y - x) * t)) for x, y in zip(a, b))
+
+    def _coul_asp(self, e):
+        """Couleur de l'aspiration selon l'ecart : jaune (faible) -> orange -> rouge (forte).
+        Si l'option est coupee : le vert d'avant."""
+        if not self.cfg["aspiration"].get("couleurs_chaleur", True):
+            return self.VERT
+        ec = e.get("ecart_s") if e else None
+        faible = self.cfg["aspiration"].get("faible_s", 1.0)
+        if ec is None:
+            return "#ffd23f"
+        t = min(max((faible - ec) / max(0.05, faible - 0.2), 0.0), 1.0)   # 0 a 1,0 s ... 1 a 0,2 s
+        if t < 0.5:
+            return self._melange("#ffd23f", "#ff8c1a", t / 0.5)              # jaune -> orange
+        return self._melange("#ff8c1a", "#ff3030", (t - 0.5) / 0.5)          # orange -> rouge
+
+    def _sillage(self, tr, y0, longueur, coul_asp=None, actif=True):
+        """Zone d'air calme derriere la voiture devant : couleur de l'aspiration, qui s'estompe."""
         c = self.canvas
-        # degrade doux : du vert du sillage vers le fond, en 12 bandes
+        coul_asp = coul_asp or self.VERT
+        # degrade doux en 12 bandes : vif pres de la voiture devant, puis vers le fond
         n = 12
-        debut, fond = (0x16, 0x58, 0x45), (0x0d, 0x24, 0x1f)
-        couleurs = ["#%02x%02x%02x" % tuple(int(d + (f - d) * i / (n - 1)) for d, f in zip(debut, fond))
-                    for i in range(n)]
+        vif = 0.12 if actif else 0.6                    # hors aspiration : plus pale
+        couleurs = [self._melange(coul_asp, self.ZONE, vif + (0.72 - vif) * (i / (n - 1)) ** 1.4) for i in range(n)]
+        L0, L1 = self.SILLAGE_L0, self.SILLAGE_L1
         for i, coul in enumerate(couleurs):
             a, b = y0 + longueur * i / n, y0 + longueur * (i + 1) / n
-            wa, wb = 26 + 22 * i / n, 26 + 22 * (i + 1) / n
+            wa, wb = L0 + (L1 - L0) * i / n, L0 + (L1 - L0) * (i + 1) / n
             pts = [*tr(-wa, a), *tr(wa, a), *tr(wb, b), *tr(-wb, b)]
             c.create_polygon(pts, fill=coul, outline="")
         s = self.echelle
@@ -854,9 +890,9 @@ class Overlay:
             x1, y1 = tr(xx - 10, yy)
             x2, y2 = tr(xx + 10, yy + 6)
             c.create_arc(x1, y1 - 6 * s, x2, y2 + 6 * s, start=20, extent=250, style="arc",
-                         outline=self.VERT, width=max(1, int(1.3 * s)))
+                         outline=self._melange(coul_asp, "#ffffff", 0.25), width=max(1, int(1.3 * s)))
 
-    def _lignes(self, tr, rel, calme, sillage):
+    def _lignes(self, tr, rel, calme, sillage, coul_asp=None):
         c, s = self.canvas, self.echelle
         # lignes d'air discretes (0.3, par defaut) : couleurs plus sombres et traits plus fins
         discret = self.cfg["affichage"].get("lignes_discretes", True)
@@ -878,7 +914,8 @@ class Overlay:
             for (x, y), (X, Y) in zip(pts, [tr(*p) for p in pts]):
                 if not (30 * s <= Y <= self.HAUT_TEXTE * s + 4 and -5 <= X <= self.W + 5):
                     continue
-                dans = bool(sillage) and sillage[0] <= y <= sillage[1] and abs(x) < 26 + 22 * (y - sillage[0]) / max(1, sillage[1] - sillage[0])
+                dans = bool(sillage) and sillage[0] <= y <= sillage[1] and \
+                    abs(x) < self.SILLAGE_L0 + (self.SILLAGE_L1 - self.SILLAGE_L0) * (y - sillage[0]) / max(1, sillage[1] - sillage[0])
                 if dedans is None or dans == dedans:
                     actuel.append((X, Y))
                 else:
@@ -891,7 +928,8 @@ class Overlay:
             for dans, m in morceaux:
                 if len(m) < 2:
                     continue
-                kw = {"fill": ("#22564f" if discret else "#2c6a63") if dans else coul, "width": larg}
+                coul_dans = self._melange(coul_asp or self.VERT, self.ZONE, 0.45 if discret else 0.3)
+                kw = {"fill": coul_dans if dans else coul, "width": larg}
                 if tiret and not dans:
                     kw["dash"] = tiret
                 c.create_line(*[v for p in m for v in p], **kw)
@@ -918,7 +956,10 @@ class Overlay:
         niv = {0: 0.05, 1: 0.45, 2: 0.92}[e["niveau"]]
         if e["niveau"] == 0 and e.get("ecart_s") is not None and e["ecart_s"] < 2.0 and not e["cote_a_cote"]:
             niv = 0.12
-        c.create_rectangle(x1 * s, (y2 - (y2 - y1) * niv) * s, x2 * s, y2 * s, fill=self.VERT, outline="")
+        aspire = bool(e["niveau"]) and not e.get("lent")
+        # sans aspiration : petit repere gris, aucune couleur
+        coul = self._coul_asp(e) if aspire else "#3a4450"
+        c.create_rectangle(x1 * s, (y2 - (y2 - y1) * niv) * s, x2 * s, y2 * s, fill=coul, outline="")
         c.create_text((x1 + x2) / 2 * s, (y2 + 12) * s, text=self.t("SLIP."), fill=self.GRIS, font=(POLICE, int(7 * s)))
 
     def _entete(self):
@@ -1017,10 +1058,10 @@ class Overlay:
             elif e["niveau"]:
                 cle = "Strong slipstream · {s} s ({m} m)" if e["niveau"] == 2 else "Light slipstream · {s} s ({m} m)"
                 l3 = self.t(cle, s=self._sec(e["ecart_s"]), m=f"{e['ecart_m']:.0f}")
-                c3 = self.VERT
+                c3 = self._coul_asp(e)
                 if e.get("gain_kmh") is not None:
                     l4 = self.t("{g} km/h vs your clean-air laps", g=f"{e['gain_kmh']:+.0f}")
-                    c4 = self.VERT
+                    c4 = c3
                 elif self.asp.tours_appris_pct() < 95:
                     l4 = self.t("Learning your clean-air speed: {p} %", p=f"{self.asp.tours_appris_pct():.0f}")
                 if e["niveau"] == 2 and not l4:
