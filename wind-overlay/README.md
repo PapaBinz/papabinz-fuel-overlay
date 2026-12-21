@@ -1,4 +1,4 @@
-# PapaBinZ Wind & Draft — for iRacing (v0.3.3)
+# PapaBinZ Wind & Draft — for iRacing (v0.3.5)
 
 Unofficial tool, not affiliated with or endorsed by iRacing.com Motorsport Simulations, LLC. iRacing is a trademark of iRacing.com Motorsport Simulations, LLC.
 
@@ -15,6 +15,8 @@ Unofficial tool, not affiliated with or endorsed by iRacing.com Motorsport Simul
 - "Side by side" when a car is next to you (no slipstream then).
 - **Car shape by category (new in 0.2):** GT, prototype, open-wheel or touring / stock car. In automatic mode it follows the car name, folder and class read from the official SDK (DriverInfo), for your car and for the car ahead. You can also pick it yourself: right-click > "Car shape". The shapes are generic PapaBinZ drawings, not iRacing or manufacturer images, and the shape is only a visual cue: the wind and draft numbers are the same for every car.
 
+- **Fix in 0.3.5:** Wind & Draft did not open when PapaBinZ Race Engineer was running, because both used the same local single-copy lock (port 47833). Wind now uses its own port, 47834. Nothing else changes.
+- **Track temperature and rain (new in 0.3.4):** top left shows the track temperature ("Track 31 °C"), top right shows the rain falling right now at the start/finish line ("Rain 27 %", light blue when it rains, with a small arrow if it is rising or falling over about 2 minutes). Note: iRacing gives no forecast or "chance of rain" in its official SDK, only the rain now. Right-click > "Track temp and rain (top corners)" hides them. Every 30 s, `diagnostic.txt` also gets a "weather raw" line with the values exactly as iRacing sends them (Precipitation 0 to 1, TrackWetness, track and air temperature).
 - **Wind arrows (new in 0.3.3):** the side of your car hit by the wind is no longer outlined in colour. Instead, small white arrows with a thin dark edge land on that side, easy to see at a glance on track; the stronger the wind, the longer the arrows. The yellow, orange and red are now used only for the slipstream.
 - **Wind title in light blue (new in 0.3.2):** the wind line ("Wind 24 km/h · front right") is now light blue, the colour of the air lines, so it is never confused with the yellow slipstream.
 - **Slipstream in colours (new in 0.3.1):** the slipstream beam is wider and changes colour with the gap: yellow for a light slipstream (about 1.0 s), then orange, then red for a strong slipstream (0.2 s and closer). The gauge and the slipstream text use the same colour. No slipstream (clean air, side by side or too slow) = no colour at all: no beam, grey gauge. Right-click > "Slipstream colours: yellow > orange > red" brings back the green of 0.3.
@@ -51,7 +53,7 @@ Read-only: it uses only the official iRacing SDK (via pyirsdk). It never sends i
 
 ---
 
-# PapaBinZ Wind & Draft — pour iRacing (v0.3.3)
+# PapaBinZ Wind & Draft — pour iRacing (v0.3.5)
 
 Outil non officiel, non affilié à iRacing.com Motorsport Simulations, LLC et non approuvé par celle-ci. iRacing est une marque de commerce d'iRacing.com Motorsport Simulations, LLC.
 
@@ -66,6 +68,8 @@ Outil non officiel, non affilié à iRacing.com Motorsport Simulations, LLC et n
 - « Côte à côte » quand une voiture est à votre hauteur (pas d'aspiration).
 - **Silhouette selon la catégorie (nouveau en 0.2) :** GT, prototype, monoplace ou tourisme / stock-car. En mode automatique, elle suit le nom, le dossier et la classe de la voiture lus dans le SDK officiel (DriverInfo), pour votre voiture et pour la voiture devant. Vous pouvez aussi la choisir vous-même : clic droit > « Silhouette de la voiture ». Ce sont des dessins génériques PapaBinZ, pas des images d'iRacing ni des constructeurs, et la silhouette n'est qu'un repère visuel : les chiffres du vent et de l'aspiration sont les mêmes pour toutes les voitures.
 
+- **Correction 0.3.5 :** Wind & Draft ne s'ouvrait pas quand PapaBinZ Race Engineer tournait, car les deux utilisaient le même verrou local « une seule copie » (port 47833). Wind a maintenant son propre port, 47834. Rien d'autre ne change.
+- **Température de piste et pluie (nouveau en 0.3.4) :** en haut à gauche, la température de la piste (« Piste 31 °C »); en haut à droite, la pluie qui tombe maintenant à la ligne de départ/arrivée (« Pluie 27 % », en bleu clair quand il pleut, avec une petite flèche si elle augmente ou diminue depuis environ 2 minutes). Attention : iRacing ne donne aucune prévision ni « risque de pluie » dans son SDK officiel, seulement la pluie actuelle. Clic droit > « Température de piste et pluie (coins du haut) » pour les cacher. Toutes les 30 s, `diagnostic.txt` reçoit aussi une ligne « weather raw » avec les valeurs exactement comme iRacing les envoie (Precipitation de 0 à 1, TrackWetness, températures piste et air).
 - **Flèches de vent (nouveau en 0.3.3) :** le côté de votre voiture frappé par le vent n'est plus entouré de couleur. À la place, de petites flèches blanches à fin bord sombre arrivent sur ce côté, visibles d'un coup d'œil en piste; plus le vent est fort, plus elles sont longues. Le jaune, l'orange et le rouge servent maintenant seulement à l'aspiration.
 - **Titre du vent en bleu clair (nouveau en 0.3.2) :** la ligne du vent (« Vent 24 km/h · avant droit ») est maintenant bleu clair, la couleur des lignes d'air, pour ne jamais la confondre avec l'aspiration jaune.
 - **Aspiration en couleurs (nouveau en 0.3.1) :** le faisceau de l'aspiration est plus large et change de couleur selon l'écart : jaune pour une aspiration faible (environ 1,0 s), puis orange, puis rouge pour une aspiration forte (0,2 s et moins). La jauge et le texte de l'aspiration prennent la même couleur. Sans aspiration (air libre, côte à côte ou trop lent) = aucune couleur : pas de faisceau, jauge grise. Clic droit > « Couleurs de l'aspiration : jaune > orange > rouge » pour revenir au vert de la 0.3.

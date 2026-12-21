@@ -8,7 +8,8 @@
     "verrou": false,
     "silhouette": "auto",
     "dessin_lisse": true,
-    "lignes_discretes": true
+    "lignes_discretes": true,
+    "meteo_coins": true
   },
   "vent": {
     "inverser_face_arriere": false,

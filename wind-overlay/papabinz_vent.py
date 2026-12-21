@@ -15,6 +15,9 @@ Donnees lues :
   Speed                   votre vitesse
   CarIdxLapDistPct, CarIdxTrackSurface, CarIdxOnPitRoad, PlayerCarIdx, CarLeftRight
                           position des voitures sur le tour (aspiration)
+  TrackTempCrew, Precipitation
+                          temperature de la piste et pluie qui tombe maintenant (0.3.4, coins du haut)
+                          iRacing ne donne aucune prevision ni "risque de pluie" dans le SDK.
 
 Lancement :   python papabinz_vent.py          (avec iRacing)
               python papabinz_vent.py --demo   (simulation, sans iRacing)
@@ -41,7 +44,7 @@ from lancement_auto import (Visibilite, verrou_instance, avertir_deja_ouvert, so
                             demander_premier_plan, ecouter_premier_plan)
 from maj import VerifMaj
 
-VERSION = "0.3.3"
+VERSION = "0.3.5"
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 F_CONFIG = os.path.join(DOSSIER, "config.json")
 F_DEFAUT = os.path.join(DOSSIER, "config_defaut.json")
@@ -245,6 +248,8 @@ class SourceDemo:
             "PlayerCarIdx": 0, "CarIdxLapDistPct": [mon_pct, (mon_pct + ecart / self.LONGUEUR) % 1.0],
             "CarIdxTrackSurface": [3, 3], "CarIdxOnPitRoad": [False, False],
             "CarLeftRight": 3 if 35 <= c < 40 else 1,
+            "TrackTempCrew": 31.0 + 1.5 * math.sin(t / 30.0),
+            "Precipitation": max(0.0, math.sin((t - 20.0) / 12.0)) * 0.35 if t > 20 else 0.0,
         }
         return True
 
@@ -383,6 +388,7 @@ class Overlay:
         self.var_lr = tk.BooleanVar(self.root, value=bool(self.cfg["vent"].get("inverser_gauche_droite")))
         self.var_sil = tk.StringVar(self.root, value=self._choix_silhouette())
         self.var_lisse = tk.BooleanVar(self.root, value=self.canvas.lisse)
+        self.var_meteo = tk.BooleanVar(self.root, value=bool(self.cfg["affichage"].get("meteo_coins", True)))
         self.var_chaleur = tk.BooleanVar(self.root, value=bool(self.cfg["aspiration"].get("couleurs_chaleur", True)))
         self.var_discret = tk.BooleanVar(self.root, value=bool(self.cfg["affichage"].get("lignes_discretes", True)))
         self._construire_menu()
@@ -421,6 +427,8 @@ class Overlay:
                                   command=self._basculer_asp)
         self.menu.add_checkbutton(label=t("Slipstream colours: yellow > orange > red"), variable=self.var_chaleur,
                                   command=self._basculer_chaleur)
+        self.menu.add_checkbutton(label=t("Track temp and rain (top corners)"), variable=self.var_meteo,
+                                  command=self._basculer_meteo)
         self.menu.add_checkbutton(label=t("Wind check: flip head / tail"), variable=self.var_face,
                                   command=lambda: self._basculer_vent("inverser_face_arriere"))
         self.menu.add_checkbutton(label=t("Wind check: flip left / right"), variable=self.var_lr,
@@ -751,6 +759,13 @@ class Overlay:
                        f"speed {(self.src.get('Speed') or 0) * 3.6:.0f} km/h | "
                        f"drawing {getattr(self, '_t_dessin', 0):.1f} ms ({'smooth' if self.canvas.lisse else 'basic'}) "
                        f"| Windows scale {self.dpi * 100:.0f} %")
+            # valeurs brutes de la meteo, telles que le SDK les donne (pour verifier l'echelle de la pluie)
+            def brut(nom):
+                v = self.src.get(nom)
+                return "n/a" if v is None else (f"{v:.3f}" if isinstance(v, float) else str(v))
+            self._diag(f"weather raw | Precipitation {brut('Precipitation')} | TrackWetness {brut('TrackWetness')} | "
+                       f"WeatherDeclaredWet {brut('WeatherDeclaredWet')} | TrackTempCrew {brut('TrackTempCrew')} | "
+                       f"TrackTemp {brut('TrackTemp')} | AirTemp {brut('AirTemp')} | shown: rain {'n/a' if self._pluie_pct() is None else f'{self._pluie_pct():.0f} %'}")
 
     def _cardinal(self, deg):
         return POINTS_CARDINAUX[self.langue][int(((deg % 360) + 22.5) // 45) % 8]
@@ -838,12 +853,62 @@ class Overlay:
             y_bas = self.CY - 140 * self.K
             c.create_line(58 * s, (y_haut + 2) * s, 58 * s, (y_bas - 2) * s, fill=self.GRIS, dash=(3, 3))
             self._pastille(58, (y_haut + y_bas) / 2, f"{e['ecart_m']:.0f} m", self.TEXTE, gras=True)
-            self._pastille(40, self.CY + devant[0] * self.K, self.t("ahead"), "#8fb3e6")
+            # sous la ligne meteo du haut, pour ne jamais la chevaucher
+            self._pastille(40, max(62, self.CY + devant[0] * self.K), self.t("ahead"), "#8fb3e6")
         self._pastille(40, self.CY, self.t("you"), "#ffb066")
         if e is not None:
             self._jauge(e)
+        self._meteo()
         self._entete()
         self._textes(rel, kmh, wd_deg, calme, e)
+
+    def _meteo(self):
+        """0.3.4 : coin haut gauche = temperature de la piste, coin haut droit = pluie maintenant.
+        Lecture seule du SDK : TrackTempCrew (ou TrackTemp) et Precipitation (pluie a la ligne
+        de depart/arrivee). iRacing ne publie pas de prevision : c'est la pluie qui tombe maintenant,
+        avec une petite fleche si elle augmente ou diminue depuis environ 2 minutes."""
+        if not self.cfg["affichage"].get("meteo_coins", True):
+            return
+        c, s = self.canvas, self.echelle
+        y = 42
+        f = (POLICE, int(9 * s), "bold")
+        temp = self.src.get("TrackTempCrew")
+        if temp is None:
+            temp = self.src.get("TrackTemp")
+        if isinstance(temp, (int, float)) and -40 < temp < 90:
+            c.create_text(8 * s, y * s, anchor="w", font=f, fill=self.TEXTE,
+                          text=self.t("Track {t} °C", t=f"{temp:.0f}"))
+        pct = self._pluie_pct()
+        if pct is not None:
+            # tendance : comparaison avec la valeur d'il y a environ 2 minutes
+            maint = time.time()
+            hist = getattr(self, "_hist_pluie", None)
+            if hist is None:
+                hist = self._hist_pluie = []
+            if not hist or maint - hist[-1][0] > 5:
+                hist.append((maint, pct))
+                while hist and maint - hist[0][0] > 130:
+                    hist.pop(0)
+            fleche = ""
+            if len(hist) > 1 and maint - hist[0][0] > 60:
+                d = pct - hist[0][1]
+                fleche = " \u2191" if d > 2 else " \u2193" if d < -2 else ""
+            coul = self.GRIS if pct < 1 else self.TITRE_VENT
+            c.create_text((self.W0 - 8) * s, y * s, anchor="e", font=f, fill=coul,
+                          text=self.t("Rain {p} %", p=f"{pct:.0f}") + fleche)
+
+    def _pluie_pct(self):
+        """Precipitation du SDK : fraction de 0 a 1 (0,27 = 27 %), comme Throttle ou RelativeHumidity."""
+        v = self.src.get("Precipitation")
+        if not isinstance(v, (int, float)) or v < 0:
+            return None
+        return min(100.0, v * 100.0)
+
+    def _basculer_meteo(self):
+        a = self.cfg["affichage"]
+        a["meteo_coins"] = not a.get("meteo_coins", True)
+        self.var_meteo.set(a["meteo_coins"])
+        sauver_json(F_CONFIG, self.cfg)
 
     # largeur du sillage dessine (demi-largeur au debut et a la fin, unites du dessin de voiture)
     SILLAGE_L0, SILLAGE_L1 = 48, 100
@@ -1129,10 +1194,10 @@ if __name__ == "__main__":
         F_CONFIG = os.path.join(DOSSIER, "demo_config.json")
     verrou = None
     if not demo:
-        verrou = verrou_instance(47833)            # une seule copie a la fois (autre port que Fuel et Tire)
+        verrou = verrou_instance(47834)            # une seule copie a la fois (47831 Fuel, 47832 Tire, 47833 Race Engineer)
         if verrou is None:
             # deja ouvert : on ramene simplement la premiere copie devant, sans message
-            if not demander_premier_plan(47833):
+            if not demander_premier_plan(47834):
                 avertir_deja_ouvert("PapaBinZ Wind & Draft")   # seulement si elle ne repond pas
             sys.exit(0)
     o = Overlay(demo=demo, auto=auto)
