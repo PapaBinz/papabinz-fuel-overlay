@@ -164,11 +164,13 @@ def _melange(c1, c2, t):
     return "#%02x%02x%02x" % tuple(int(round(x + (y - x) * t)) for x, y in zip(a, b))
 
 
-OMBRE = ((13, 17, 1.12, "#08090c"), (9, 12, 1.07, "#050608"), (5, 7, 1.03, "#020304"))   # dx, dy, taille, couleur
+OMBRE = ()   # 0.3.6 : plus d'ombre portee (avant : 3 couches decalees en bas a droite)
 
 
 def _ombre(canvas, tr, corps):
-    """Ombre portee douce : trois couches decalees, de la plus large (claire) a la plus serree (sombre)."""
+    """Ombre portee douce : trois couches decalees, de la plus large (claire) a la plus serree (sombre).
+    0.3.6 : retiree (OMBRE vide). Decalee en bas a droite, elle n'etait pas symetrique autour des
+    pare-chocs et cachait une partie du faisceau d'aspiration."""
     for dx, dy, g, coul in OMBRE:
         canvas.create_polygon([v for (x, y) in corps for v in tr(x * g + dx, y * g + dy)], fill=coul, outline="")
 

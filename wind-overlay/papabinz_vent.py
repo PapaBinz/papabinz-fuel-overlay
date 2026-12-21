@@ -44,7 +44,7 @@ from lancement_auto import (Visibilite, verrou_instance, avertir_deja_ouvert, so
                             demander_premier_plan, ecouter_premier_plan)
 from maj import VerifMaj
 
-VERSION = "0.3.5"
+VERSION = "0.3.6"
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 F_CONFIG = os.path.join(DOSSIER, "config.json")
 F_DEFAUT = os.path.join(DOSSIER, "config_defaut.json")
