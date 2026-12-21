@@ -1,4 +1,4 @@
-# PapaBinZ Wind & Draft — for iRacing (v0.2)
+# PapaBinZ Wind & Draft — for iRacing (v0.3)
 
 Unofficial tool, not affiliated with or endorsed by iRacing.com Motorsport Simulations, LLC. iRacing is a trademark of iRacing.com Motorsport Simulations, LLC.
 
@@ -15,6 +15,8 @@ Unofficial tool, not affiliated with or endorsed by iRacing.com Motorsport Simul
 - "Side by side" when a car is next to you (no slipstream then).
 - **Car shape by category (new in 0.2):** GT, prototype, open-wheel or touring / stock car. In automatic mode it follows the car name, folder and class read from the official SDK (DriverInfo), for your car and for the car ahead. You can also pick it yourself: right-click > "Car shape". The shapes are generic PapaBinZ drawings, not iRacing or manufacturer images, and the shape is only a visual cue: the wind and draft numbers are the same for every car.
 
+- **Sharp, smooth drawing (new in 0.3):** the car, the air lines and the slipstream are drawn with smooth (anti-aliased) edges, the slipstream fades out in a soft gradient, and the cars have a light drop shadow and reflections (light from the top left). The air lines are also more discreet (thinner, darker) so the car and the numbers stand out; right-click > "Discreet air lines" brings back the brighter lines. The overlay is now also sharp when Windows display scaling is 125 % or 150 % (before, Windows enlarged it like a photo, so it looked blurry). Right-click > "Smooth drawing" turns it on or off. It uses the free Pillow image library: `installer.bat` installs it, and `lancer.bat` installs it once by itself if it is missing. Without Pillow, the overlay still works with the basic drawing of 0.2. Safety net: if smooth drawing ever takes too long (very busy computer), the overlay goes back to the basic drawing by itself so it never takes frames per second away from iRacing. The draw time is written in `diagnostic.txt`.
+
 ![Car shapes: GT, prototype, open-wheel, touring / stock car (demo)](screenshots/silhouettes_en.png)
 
 ![Right-click menu](screenshots/menu_en.png)
@@ -23,7 +25,7 @@ Unofficial tool, not affiliated with or endorsed by iRacing.com Motorsport Simul
 
 ## Install
 1. Install Python 3 from python.org (tick "Add python.exe to PATH").
-2. Double-click `installer.bat` (installs `pyirsdk` and `pyyaml`).
+2. Double-click `installer.bat` (installs `pyirsdk`, `pyyaml` and `pillow`).
 3. `demo.bat` shows a demo without iRacing. `lancer.bat` runs it with iRacing, without a black console window (if something goes wrong, details are written to `erreurs.txt` in the folder).
 4. Optional: `raccourci_bureau.bat` puts a "PapaBinZ Wind & Draft" shortcut with its icon on the Desktop. Right-click it > Pin to taskbar (Windows 11: Show more options > Pin to taskbar).
 5. Optional: `demarrage_auto_activer.bat` starts it with Windows (it only appears while iRacing is running). `demarrage_auto_retirer.bat` removes it.
@@ -46,7 +48,7 @@ Read-only: it uses only the official iRacing SDK (via pyirsdk). It never sends i
 
 ---
 
-# PapaBinZ Wind & Draft — pour iRacing (v0.2)
+# PapaBinZ Wind & Draft — pour iRacing (v0.3)
 
 Outil non officiel, non affilié à iRacing.com Motorsport Simulations, LLC et non approuvé par celle-ci. iRacing est une marque de commerce d'iRacing.com Motorsport Simulations, LLC.
 
@@ -61,6 +63,8 @@ Outil non officiel, non affilié à iRacing.com Motorsport Simulations, LLC et n
 - « Côte à côte » quand une voiture est à votre hauteur (pas d'aspiration).
 - **Silhouette selon la catégorie (nouveau en 0.2) :** GT, prototype, monoplace ou tourisme / stock-car. En mode automatique, elle suit le nom, le dossier et la classe de la voiture lus dans le SDK officiel (DriverInfo), pour votre voiture et pour la voiture devant. Vous pouvez aussi la choisir vous-même : clic droit > « Silhouette de la voiture ». Ce sont des dessins génériques PapaBinZ, pas des images d'iRacing ni des constructeurs, et la silhouette n'est qu'un repère visuel : les chiffres du vent et de l'aspiration sont les mêmes pour toutes les voitures.
 
+- **Dessin net et lissé (nouveau en 0.3) :** la voiture, les lignes d'air et l'aspiration sont dessinées avec des bords lissés (sans escaliers), le sillage s'estompe en dégradé doux, et les voitures ont une ombre légère et des reflets (lumière venant d'en haut à gauche). Les lignes d'air sont aussi plus discrètes (plus fines et plus sombres) pour que la voiture et les chiffres ressortent; clic droit > « Lignes d'air discrètes » pour revenir aux lignes vives. L'overlay est aussi net quand la mise à l'échelle de Windows est à 125 % ou 150 % (avant, Windows l'agrandissait comme une photo, d'où le flou). Clic droit > « Dessin lissé » pour l'activer ou le couper. Il utilise la bibliothèque d'images gratuite Pillow : `installer.bat` l'installe, et `lancer.bat` l'installe une seule fois tout seul si elle manque. Sans Pillow, l'overlay marche quand même avec le dessin de base de la 0.2. Garde-fou : si le dessin lissé prend un jour trop de temps (ordinateur très occupé), l'overlay revient tout seul au dessin de base pour ne jamais enlever d'images par seconde à iRacing. Le temps de dessin est écrit dans `diagnostic.txt`.
+
 ![Silhouettes : GT, prototype, monoplace, tourisme / stock-car (démo)](screenshots/silhouettes_fr.png)
 
 ![Menu du clic droit](screenshots/menu_fr.png)
@@ -69,7 +73,7 @@ Outil non officiel, non affilié à iRacing.com Motorsport Simulations, LLC et n
 
 ## Installation
 1. Installez Python 3 depuis python.org (cochez « Add python.exe to PATH »).
-2. Double-cliquez sur `installer.bat`.
+2. Double-cliquez sur `installer.bat` (installe `pyirsdk`, `pyyaml` et `pillow`).
 3. `demo.bat` pour la démo sans iRacing, `lancer.bat` avec iRacing, sans fenêtre noire (en cas de problème, le détail est écrit dans `erreurs.txt`, dans le dossier).
 4. Facultatif : `raccourci_bureau.bat` met un raccourci « PapaBinZ Wind & Draft » avec son icône sur le Bureau. Clic droit dessus > Épingler à la barre des tâches (Windows 11 : Afficher d'autres options > Épingler à la barre des tâches).
 5. Facultatif : `demarrage_auto_activer.bat` pour le lancer avec Windows (il n'apparaît que pendant iRacing); `demarrage_auto_retirer.bat` pour l'enlever.

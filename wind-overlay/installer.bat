@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 echo Installing the module for PapaBinZ Wind ^& Draft...
-py -m pip install --upgrade pyirsdk pyyaml
+py -m pip install --upgrade pyirsdk pyyaml pillow
 if errorlevel 1 (
   echo.
   echo ERROR: Python was not found. Install it from python.org and tick "Add python.exe to PATH".

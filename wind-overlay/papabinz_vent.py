@@ -34,13 +34,14 @@ from datetime import datetime
 import barre_taches
 import dessin_voiture
 import ecoulement
+import rendu
 from aspiration import Aspiration, DEFAUT_ASPIRATION
 from langue_vent import T, POINTS_CARDINAUX
 from lancement_auto import (Visibilite, verrou_instance, avertir_deja_ouvert, sortie_sans_console,
                             demander_premier_plan, ecouter_premier_plan)
 from maj import VerifMaj
 
-VERSION = "0.2"
+VERSION = "0.3"
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 F_CONFIG = os.path.join(DOSSIER, "config.json")
 F_DEFAUT = os.path.join(DOSSIER, "config_defaut.json")
@@ -314,7 +315,8 @@ class Overlay:
         self._vx = self._vy = None
         self.message = ("", 0.0)
         a = self.cfg["affichage"]
-        self.echelle = a.get("echelle", 1.0)
+        self.ech = a.get("echelle", 1.0)        # taille choisie (100 % = taille normale)
+        self.dpi = 1.0                           # mise a l'echelle de Windows (1,25 = 125 %...)
         self.alpha = a.get("opacite", 0.9)
         self.langue = a.get("langue") if a.get("langue") in ("en", "fr", "it") else "fr"
         self._construire_fenetre()
@@ -327,6 +329,11 @@ class Overlay:
     def t(self, texte, **v):
         return T(texte, self.langue, **v)
 
+    @property
+    def echelle(self):
+        """Echelle de dessin a l'ecran = taille choisie x mise a l'echelle de Windows."""
+        return self.ech * self.dpi
+
     @staticmethod
     def _precalculer():
         for a in range(0, 360, 5):
@@ -336,7 +343,18 @@ class Overlay:
     def _construire_fenetre(self):
         a = self.cfg["affichage"]
         barre_taches.preparer_processus()
+        net = WINDOWS and rendu.rendre_net_sous_windows()
         self.root = tk.Tk()
+        if net:
+            try:
+                self.dpi = min(max(self.root.winfo_fpixels("1i") / 96.0, 1.0), 4.0)
+            except tk.TclError:
+                self.dpi = 1.0
+            if not a.get("position_ecran_reelle"):
+                # avant 0.3, la position etait en pixels "agrandis" par Windows : conversion unique
+                a["x"], a["y"] = int(a["x"] * self.dpi), int(a["y"] * self.dpi)
+                a["position_ecran_reelle"] = True
+                sauver_json(F_CONFIG, self.cfg)
         self.root.title("PapaBinZ Wind & Draft")
         barre_taches.poser_icone(self.root)
         self.root.overrideredirect(True)
@@ -346,7 +364,8 @@ class Overlay:
         except tk.TclError:
             pass
         self.root.geometry(f"+{a['x']}+{a['y']}")
-        self.canvas = tk.Canvas(self.root, bg=self.FOND, highlightthickness=0)
+        self.canvas = rendu.Toile(tk.Canvas(self.root, bg=self.FOND, highlightthickness=0),
+                                  lisse=bool(a.get("dessin_lisse", True)))
         self.canvas.pack(fill="both", expand=True)
         self.canvas.bind("<ButtonPress-1>", self._debut_glisser)
         self.canvas.bind("<B1-Motion>", self._glisser)
@@ -362,6 +381,8 @@ class Overlay:
         self.var_face = tk.BooleanVar(self.root, value=bool(self.cfg["vent"].get("inverser_face_arriere")))
         self.var_lr = tk.BooleanVar(self.root, value=bool(self.cfg["vent"].get("inverser_gauche_droite")))
         self.var_sil = tk.StringVar(self.root, value=self._choix_silhouette())
+        self.var_lisse = tk.BooleanVar(self.root, value=self.canvas.lisse)
+        self.var_discret = tk.BooleanVar(self.root, value=bool(self.cfg["affichage"].get("lignes_discretes", True)))
         self._construire_menu()
         self._redimensionner()
 
@@ -377,7 +398,7 @@ class Overlay:
         taille = tk.Menu(self.menu, tearoff=0)
         for nom, v in (("Very small (50 %)", 0.5), ("Small (70 %)", 0.7), ("Medium (85 %)", 0.85),
                        ("Normal (100 %)", 1.0), ("Large (120 %)", 1.2), ("Very large (150 %)", 1.5)):
-            taille.add_command(label=t(nom), command=lambda v=v: self._zoom(v - self.echelle))
+            taille.add_command(label=t(nom), command=lambda v=v: self._zoom(v - self.ech))
         self.menu.add_cascade(label=t("Size"), menu=taille)
         self.menu.add_checkbutton(label=t("Lock position (stays in place when iRacing opens)"),
                                   variable=self.var_verrou, command=self._basculer_verrou)
@@ -388,6 +409,11 @@ class Overlay:
             forme.add_radiobutton(label=t(nom), value=cle, variable=self.var_sil,
                                   command=lambda c=cle: self._choisir_silhouette(c))
         self.menu.add_cascade(label=t("Car shape"), menu=forme)
+        self.menu.add_checkbutton(label=t("Smooth drawing (sharper edges)"), variable=self.var_lisse,
+                                  command=self._basculer_lisse,
+                                  state="normal" if rendu.PILLOW else "disabled")
+        self.menu.add_checkbutton(label=t("Discreet air lines"), variable=self.var_discret,
+                                  command=self._basculer_discret)
         self.menu.add_separator()
         self.menu.add_checkbutton(label=t("Slipstream: on / off"), variable=self.var_asp,
                                   command=self._basculer_asp)
@@ -422,10 +448,26 @@ class Overlay:
         self._message(self.t("Opacity {p} %", p=int(self.alpha * 100)))
 
     def _zoom(self, d):
-        self.echelle = round(min(max(self.echelle + d, 0.4), 3.0), 2)
+        self.ech = round(min(max(self.ech + d, 0.4), 3.0), 2)
         self._redimensionner()
         self._sauver_position()
-        self._message(self.t("Size {p} %", p=int(round(self.echelle * 100))), 2)
+        self._message(self.t("Size {p} %", p=int(round(self.ech * 100))), 2)
+
+    def _basculer_discret(self):
+        a = self.cfg["affichage"]
+        a["lignes_discretes"] = not a.get("lignes_discretes", True)
+        self.var_discret.set(a["lignes_discretes"])
+        sauver_json(F_CONFIG, self.cfg)
+
+    def _basculer_lisse(self):
+        a = self.cfg["affichage"]
+        a["dessin_lisse"] = not self.canvas.lisse
+        self.canvas.lisse = a["dessin_lisse"] and rendu.PILLOW
+        self.canvas.c.delete("all")
+        self.canvas._item = None
+        self.var_lisse.set(self.canvas.lisse)
+        sauver_json(F_CONFIG, self.cfg)
+        self._message(self.t("Smooth drawing on" if self.canvas.lisse else "Smooth drawing off"), 3)
 
     def _debut_glisser(self, e):
         self._dx, self._dy = e.x, e.y
@@ -485,7 +527,7 @@ class Overlay:
         a = self.cfg["affichage"]
         if not self._verrouillee():
             a["x"], a["y"] = self.root.winfo_x(), self.root.winfo_y()
-        a["echelle"] = round(self.echelle, 2)
+        a["echelle"] = round(self.ech, 2)
         a["opacite"] = self.alpha
         a["langue"] = self.langue
         sauver_json(F_CONFIG, self.cfg)
@@ -696,7 +738,9 @@ class Overlay:
             self._diag(f"wind WindDir {math.degrees(wd) % 360:.0f} deg ({self._cardinal(math.degrees(wd))}) "
                        f"WindVel {wv * 3.6:.1f} km/h | YawNorth {math.degrees(yaw) % 360:.0f} deg | "
                        f"relative {rel:+.0f} deg | session {self.src.vent_session()} | "
-                       f"speed {(self.src.get('Speed') or 0) * 3.6:.0f} km/h")
+                       f"speed {(self.src.get('Speed') or 0) * 3.6:.0f} km/h | "
+                       f"drawing {getattr(self, '_t_dessin', 0):.1f} ms ({'smooth' if self.canvas.lisse else 'basic'}) "
+                       f"| Windows scale {self.dpi * 100:.0f} %")
 
     def _cardinal(self, deg):
         return POINTS_CARDINAUX[self.langue][int(((deg % 360) + 22.5) // 45) % 8]
@@ -720,9 +764,30 @@ class Overlay:
         c.tag_raise(t, r)
 
     def _dessiner(self):
+        t0 = time.perf_counter()
+        self.canvas.debut(self.W, self.H, self.ZONE)
+        try:
+            self._dessiner_contenu()
+        finally:
+            self.canvas.fin()
+        # temps de dessin moyen (pour diagnostic.txt : verifier que l'overlay reste leger)
+        dt = (time.perf_counter() - t0) * 1000
+        self._t_dessin = dt if not hasattr(self, "_t_dessin") else self._t_dessin + 0.05 * (dt - self._t_dessin)
+        # garde-fou : si le dessin lisse prend trop de temps (ordinateur tres occupe), on revient
+        # au dessin de base pour ne jamais voler d'images par seconde a iRacing
+        if self.canvas.lisse:
+            self._lent = getattr(self, "_lent", 0) + 1 if self._t_dessin > 25 else 0
+            if self._lent > 300:                                  # environ 10 s de suite
+                self._lent = 0
+                self.canvas.lisse = False
+                self.canvas.c.delete("all")
+                self.canvas._item = None
+                if hasattr(self, "var_lisse"):
+                    self.var_lisse.set(False)
+                self._message(self.t("Smooth drawing off: computer too busy"), 6)
+
+    def _dessiner_contenu(self):
         c, s = self.canvas, self.echelle
-        c.delete("all")
-        c.create_rectangle(0, 0, self.W, self.H, fill=self.ZONE, outline="")
         if not self.connecte or self.vent is None:
             self._entete()
             c.create_text(self.W / 2, self.H / 2, text=self.t("Waiting for iRacing..."), fill=self.GRIS,
@@ -770,8 +835,11 @@ class Overlay:
     def _sillage(self, tr, y0, longueur):
         """Zone d'air calme derriere la voiture devant (vert, de plus en plus pale)."""
         c = self.canvas
-        couleurs = ["#14513f", "#114536", "#0f392e", "#0d2d25"]
-        n = len(couleurs)
+        # degrade doux : du vert du sillage vers le fond, en 12 bandes
+        n = 12
+        debut, fond = (0x16, 0x58, 0x45), (0x0d, 0x24, 0x1f)
+        couleurs = ["#%02x%02x%02x" % tuple(int(d + (f - d) * i / (n - 1)) for d, f in zip(debut, fond))
+                    for i in range(n)]
         for i, coul in enumerate(couleurs):
             a, b = y0 + longueur * i / n, y0 + longueur * (i + 1) / n
             wa, wb = 26 + 22 * i / n, 26 + 22 * (i + 1) / n
@@ -790,14 +858,17 @@ class Overlay:
 
     def _lignes(self, tr, rel, calme, sillage):
         c, s = self.canvas, self.echelle
+        # lignes d'air discretes (0.3, par defaut) : couleurs plus sombres et traits plus fins
+        discret = self.cfg["affichage"].get("lignes_discretes", True)
+        vive = "#4f9fc4" if discret else self.CYAN
         for d, pts in ecoulement.lignes(rel):
             proche = abs(d) < 100
             if calme:
-                coul, larg, tiret = "#2f5566", 1, (4, 5)
+                coul, larg, tiret = ("#203e4a" if discret else "#2f5566"), 1, (4, 5)
             elif proche:
-                coul, larg, tiret = self.CYAN, max(1, round(1.6 * s)), None
+                coul, larg, tiret = vive, max(1, round((1.1 if discret else 1.6) * s)), None
             else:
-                coul, larg, tiret = "#3f6f86", 1, (5, 4)
+                coul, larg, tiret = ("#294b5c" if discret else "#3f6f86"), 1, (5, 4)
             ecran = [tr(x, y) for x, y in pts]
             ecran = [p for p in ecran if 30 * s <= p[1] <= self.HAUT_TEXTE * s + 4 and -5 <= p[0] <= self.W + 5]
             if len(ecran) < 2:
@@ -820,13 +891,13 @@ class Overlay:
             for dans, m in morceaux:
                 if len(m) < 2:
                     continue
-                kw = {"fill": "#2c6a63" if dans else coul, "width": larg}
+                kw = {"fill": ("#22564f" if discret else "#2c6a63") if dans else coul, "width": larg}
                 if tiret and not dans:
                     kw["dash"] = tiret
                 c.create_line(*[v for p in m for v in p], **kw)
             if proche and not calme and len(ecran) > 12:
                 (x1, y1), (x2, y2) = ecran[4], ecran[6]
-                c.create_line(x1, y1, x2, y2, fill=self.CYAN, width=larg, arrow="last",
+                c.create_line(x1, y1, x2, y2, fill=vive, width=larg, arrow="last",
                               arrowshape=(7 * s, 8 * s, 3 * s))
 
     def _cote_frappe(self, tr, rel, kmh):

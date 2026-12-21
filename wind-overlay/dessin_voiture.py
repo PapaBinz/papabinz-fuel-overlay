@@ -152,10 +152,62 @@ def contour_cote_frappe(wx, wy, ecart=11.0, seuil=0.4, silhouette="gt"):
     return morceaux
 
 
+# ------------------------------------------------------------------ ombre et reflets (0.3)
+# Lumiere imaginaire venant d'en haut a gauche : l'ombre tombe en bas a droite,
+# les reflets clairs sont sur le cote gauche, le cote droit est un peu plus sombre.
+# Ce n'est que du dessin : aucun effet sur les calculs du vent ou de l'aspiration.
+
+def _melange(c1, c2, t):
+    """Couleur entre c1 et c2 (t = 0 -> c1, t = 1 -> c2), format #rrggbb."""
+    a = [int(c1[i:i + 2], 16) for i in (1, 3, 5)]
+    b = [int(c2[i:i + 2], 16) for i in (1, 3, 5)]
+    return "#%02x%02x%02x" % tuple(int(round(x + (y - x) * t)) for x, y in zip(a, b))
+
+
+OMBRE = ((13, 17, 1.12, "#08090c"), (9, 12, 1.07, "#050608"), (5, 7, 1.03, "#020304"))   # dx, dy, taille, couleur
+
+
+def _ombre(canvas, tr, corps):
+    """Ombre portee douce : trois couches decalees, de la plus large (claire) a la plus serree (sombre)."""
+    for dx, dy, g, coul in OMBRE:
+        canvas.create_polygon([v for (x, y) in corps for v in tr(x * g + dx, y * g + dy)], fill=coul, outline="")
+
+
+def _miroir(pts):
+    return [(-x, y) for (x, y) in pts]
+
+
+# reflets par silhouette : (bandes de carrosserie, reflets de vitre)
+REFLETS = {
+    "gt": ([chemin("M -40 -112 C -44 -96 -45 -70 -45 -46 L -40 -46 C -40 -70 -39 -96 -35 -114 Z"),
+            chemin("M -40 60 C -42 74 -42 88 -40 100 L -36 100 C -37 88 -37 74 -36 60 Z")],
+           [chemin("M -12 -50 L -4 -53 L -14 -18 L -21 -18 Z")]),
+    "proto": ([chemin("M -34 -126 C -36 -110 -37 -88 -36 -64 L -31 -64 C -31 -88 -30 -110 -28 -128 Z")],
+              [chemin("M -9 -47 L -3 -49 L -10 -23 L -15 -23 Z")]),
+    "formule": ([chemin("M -6 -116 L -4 -116 L -7 -68 L -9 -68 Z"),
+                 chemin("M -31 -6 L -27 -8 L -27 50 L -31 54 Z")],
+                []),
+    "tourisme": ([chemin("M -40 -118 L -34 -120 L -36 -50 L -42 -50 Z"),
+                  chemin("M -34 -16 L -28 -16 L -28 46 L -34 46 Z")],
+                 [chemin("M -26 -40 L -16 -42 L -26 -23 L -34 -23 Z")]),
+}
+
+
+def _reflets(canvas, tr, carrosserie, silhouette):
+    bandes, vitres = REFLETS.get(silhouette, REFLETS["gt"])
+    clair, sombre = _melange(carrosserie, "#ffffff", 0.38), _melange(carrosserie, "#000000", 0.28)
+    plat = lambda pts: [v for p in pts for v in tr(*p)]
+    for b in bandes:
+        canvas.create_polygon(plat(b), fill=clair, outline="")              # reflet a gauche
+        canvas.create_polygon(plat(_miroir(b)), fill=sombre, outline="")    # ombre de forme a droite
+    for v in vitres:
+        canvas.create_polygon(plat(v), fill="#5b7a96", outline="")          # reflet du ciel sur la vitre
+
+
 def _gt(canvas, tr, k, carrosserie, bord, numero):
     plat = lambda pts: [v for p in pts for v in tr(*p)]
     sombre = SOMBRE
-    canvas.create_oval(*tr(-62, -134), *tr(62, 146), fill="#05070a", outline="")
+    _ombre(canvas, tr, CARROSSERIE)
     for x in (-47, 47):
         for y in (-78, 84):
             canvas.create_rectangle(*tr(x - 11, y - 24), *tr(x + 11, y + 24), fill="#0a0c0f", outline="#2a313b")
@@ -168,6 +220,7 @@ def _gt(canvas, tr, k, carrosserie, bord, numero):
     for s in (-1, 1):
         x0 = 53 if s > 0 else -63
         canvas.create_rectangle(*tr(x0, -48), *tr(x0 + 10, -41), fill=carrosserie, outline=bord)
+    _reflets(canvas, tr, carrosserie, "gt")
     _numero(canvas, tr, k, 0, 84, 15, numero)
     canvas.create_rectangle(*tr(-60, 112), *tr(60, 126), fill="#15191e", outline="#59626e")
     canvas.create_rectangle(*tr(-62, 106), *tr(-57, 132), fill="#59626e", outline="")
@@ -192,7 +245,7 @@ def _rect(canvas, tr, x1, y1, x2, y2, **kw):
 
 def _proto(canvas, tr, k, carrosserie, bord, numero):
     plat = lambda pts: [v for p in pts for v in tr(*p)]
-    canvas.create_oval(*tr(-64, -140), *tr(64, 148), fill="#05070a", outline="")
+    _ombre(canvas, tr, P_CARROSSERIE)
     for x in (-48, 48):
         for y in (-86, 90):
             _rect(canvas, tr, x - 11, y - 24, x + 11, y + 24, fill="#0a0c0f", outline="#2a313b")
@@ -206,6 +259,7 @@ def _proto(canvas, tr, k, carrosserie, bord, numero):
         x0 = 57 if s > 0 else -67
         _rect(canvas, tr, x0, -40, x0 + 10, -33, fill=carrosserie, outline=bord)
     _rect(canvas, tr, -2.5, 90, 2.5, 118, fill=SOMBRE, outline="")          # aileron de requin
+    _reflets(canvas, tr, carrosserie, "proto")
     _numero(canvas, tr, k, 0, 64, 13, numero)
     _rect(canvas, tr, -62, 118, 62, 131, fill="#15191e", outline="#59626e")
     _rect(canvas, tr, -64, 110, -59, 136, fill="#59626e", outline="")
@@ -214,7 +268,7 @@ def _proto(canvas, tr, k, carrosserie, bord, numero):
 
 def _formule(canvas, tr, k, carrosserie, bord, numero):
     plat = lambda pts: [v for p in pts for v in tr(*p)]
-    canvas.create_oval(*tr(-60, -146), *tr(60, 142), fill="#05070a", outline="")
+    _ombre(canvas, tr, F_CARROSSERIE)
     larg = max(1, int(1.2 * k * 2))
     for s in (-1, 1):                                                      # bras de suspension
         for (x1, y1, x2, y2) in ((9, -94, 38, -88), (9, -78, 38, -84), (30, 70, 37, 78), (26, 96, 37, 90)):
@@ -230,9 +284,11 @@ def _formule(canvas, tr, k, carrosserie, bord, numero):
     cx, cy = tr(0, -16)
     r = 7 * k
     canvas.create_oval(cx - r, cy - r, cx + r, cy + r, fill="#2b3a4a", outline="")   # casque
+    canvas.create_oval(cx - r * 0.6, cy - r * 0.7, cx - r * 0.05, cy - r * 0.2, fill="#5b7a96", outline="")
     canvas.create_line(*tr(0, -48), *tr(0, -30), fill="#59626e", width=max(1, int(2 * k * 2)))  # halo
     for s in (-1, 1):
         _rect(canvas, tr, s * 24 - 4, -36, s * 24 + 4, -30, fill=carrosserie, outline=bord)
+    _reflets(canvas, tr, carrosserie, "formule")
     _numero(canvas, tr, k, 0, 40, 12, numero)
     _rect(canvas, tr, -42, 120, 42, 134, fill="#15191e", outline="#59626e")
     _rect(canvas, tr, -44, 114, -39, 138, fill="#59626e", outline="")
@@ -241,7 +297,7 @@ def _formule(canvas, tr, k, carrosserie, bord, numero):
 
 def _tourisme(canvas, tr, k, carrosserie, bord, numero):
     plat = lambda pts: [v for p in pts for v in tr(*p)]
-    canvas.create_oval(*tr(-60, -138), *tr(60, 144), fill="#05070a", outline="")
+    _ombre(canvas, tr, T_CARROSSERIE)
     for x in (-46, 46):
         for y in (-84, 86):
             _rect(canvas, tr, x - 10, y - 22, x + 10, y + 22, fill="#0a0c0f", outline="#2a313b")
@@ -256,6 +312,7 @@ def _tourisme(canvas, tr, k, carrosserie, bord, numero):
         x0 = 51 if s > 0 else -59
         _rect(canvas, tr, x0, -46, x0 + 8, -39, fill=carrosserie, outline=bord)
         _rect(canvas, tr, s * 42 - 6, 128, s * 42 + 6, 132, fill="#a3262a", outline="")   # feux arriere
+    _reflets(canvas, tr, carrosserie, "tourisme")
     _numero(canvas, tr, k, 0, 15, 15, numero)
     _rect(canvas, tr, -46, 116, 46, 123, fill="#15191e", outline="#59626e")
 

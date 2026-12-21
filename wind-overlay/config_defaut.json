@@ -6,7 +6,9 @@
     "opacite": 0.9,
     "langue": "fr",
     "verrou": false,
-    "silhouette": "auto"
+    "silhouette": "auto",
+    "dessin_lisse": true,
+    "lignes_discretes": true
   },
   "vent": {
     "inverser_face_arriere": false,

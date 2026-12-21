@@ -11,6 +11,13 @@ where %PB_PY% >nul 2>nul || goto pas_python
 rem Verifie les modules avant de cacher la console : sinon une erreur serait invisible.
 %PB_PY% -c "import irsdk, yaml" >nul 2>nul || goto pas_module
 
+rem Pillow sert au dessin lisse (v0.3). S'il manque, on l'installe une seule fois ;
+rem sans Pillow, l'overlay marche quand meme avec le dessin de base.
+%PB_PY% -c "import PIL" >nul 2>nul || (
+  echo Installation unique de Pillow pour le dessin lisse... / One-time install of Pillow...
+  %PB_PY% -m pip install --quiet pillow
+)
+
 where pyw >nul 2>nul && (start "" pyw "%~dp0papabinz_vent.py" & exit /b 0)
 where pythonw >nul 2>nul && (start "" pythonw "%~dp0papabinz_vent.py" & exit /b 0)
 
