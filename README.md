@@ -45,6 +45,11 @@ The [`wind-overlay`](wind-overlay) folder has **PapaBinZ Wind & Draft**: a top v
 
 ![PapaBinZ Wind & Draft (demo)](wind-overlay/screenshots/overview_en.png)
 
+## Also here: PapaBinZ Race Engineer for iRacing
+The [`race-engineer`](race-engineer) folder has **PapaBinZ Race Engineer**: a small panel that records your runs, then writes a report when you stop in your pit stall, with the result of your last setup change, the tire readings, where you lose time corner by corner, and one single change to try next. It learns only from your own laps, everything stays on your PC, and it never changes a setup by itself. See the [Race Engineer README](race-engineer/README.md), or download it from the [Race Engineer 0.2 release](https://github.com/PapaBinz/papabinz-fuel-overlay/releases/tag/engineer-v0.2). Young version: calibrated on the author's real runs at Watkins Glen (McLaren 720S GT3 EVO), but the 0.2 advice is not yet confirmed on track, and other cars use the same McLaren rules for now.
+
+![PapaBinZ Race Engineer: report after a run (demo)](race-engineer/screenshots/report_demo.png)
+
 ## iRacing-legal
 - It only reads the public telemetry from the **official iRacing SDK** (through [pyirsdk](https://github.com/kutu/pyirsdk)). It never reads hidden memory.
 - The only things it sends are the official pit commands (add X litres, uncheck fuel), the same ones RaceLab or Crew Chief use. iRacing only accepts them while you are in the car.

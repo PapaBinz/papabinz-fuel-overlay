@@ -1,0 +1,196 @@
+{
+ "_lisezmoi": "Regles de l'ingenieur pour la McLaren 720S GT3 EVO. Vous pouvez les modifier avec le Bloc-notes. symptome = ce qui est mesure ; chemins = ou trouver le reglage dans le setup d'iRacing ; pas = taille du changement ; prio = ordre (1 d'abord) ; oppose = action contraire (jamais proposee si l'autre a aide).",
+ "actions": [
+  {
+   "id": "tc_plus",
+   "symptome": "exit_oversteer",
+   "chemins": [
+    "InCar.*Traction",
+    "Traction",
+    "TcSetting"
+   ],
+   "cle_dial": "tc",
+   "nom_dial": "Traction control (dial)",
+   "pas": 1,
+   "bornes": [
+    1,
+    12
+   ],
+   "permis_fixe": true,
+   "prio": 1,
+   "oppose": [
+    "tc_moins"
+   ],
+   "why_en": "Rear slides on throttle at {ou} (counter-steer on exit in {n} of {laps} laps). One more TC step catches the slide earlier.",
+   "why_fr": "L'arrière glisse à la remise des gaz à {ou} (contre-braquage en sortie dans {n} tours sur {laps}). Un cran de TC de plus rattrape la glisse plus tôt.",
+   "dial_en": "Same thing as the TC dial on your wheel: you can also do it on track.",
+   "dial_fr": "C'est la même chose que la molette TC du volant : vous pouvez aussi le faire en roulant."
+  },
+  {
+   "id": "arb_ar_moins",
+   "symptome": "exit_oversteer",
+   "chemins": [
+    "Rear > Arb",
+    "Rear > .*AntiRoll",
+    "Rear > .*Arb"
+   ],
+   "pas": null,
+   "prio": 2,
+   "oppose": [
+    "arb_ar_plus"
+   ],
+   "clic_en": "1 click softer",
+   "clic_fr": "1 cran plus souple",
+   "why_en": "Rear slides on exit at {ou}. A softer rear anti-roll bar gives the rear tires more grip on throttle.",
+   "why_fr": "L'arrière glisse en sortie à {ou}. Une barre antiroulis arrière plus souple donne plus d'adhérence aux pneus arrière à l'accélération."
+  },
+  {
+   "id": "aile_plus",
+   "symptome": "exit_oversteer",
+   "genres": [
+    "fast"
+   ],
+   "chemins": [
+    "Rear > .*Wing",
+    "WingAngle",
+    "WingSetting"
+   ],
+   "pas": null,
+   "prio": 1,
+   "oppose": [
+    "aile_moins"
+   ],
+   "clic_en": "1 click more rear wing",
+   "clic_fr": "1 cran d'aileron de plus",
+   "why_en": "Rear slides in fast corners ({ou}). More rear wing = more rear grip at speed.",
+   "why_fr": "L'arrière glisse dans les virages rapides ({ou}). Plus d'aileron = plus d'adhérence arrière à haute vitesse."
+  },
+  {
+   "id": "bb_avant",
+   "symptome": "entry_oversteer",
+   "chemins": [
+    "InCar.*BrakePressureBias",
+    "BrakePressureBias",
+    "BrakeBias"
+   ],
+   "cle_dial": "bb",
+   "nom_dial": "Brake bias (dial)",
+   "pas": 0.5,
+   "bornes": [
+    45,
+    65
+   ],
+   "permis_fixe": true,
+   "prio": 1,
+   "oppose": [
+    "bb_arriere"
+   ],
+   "why_en": "Rear steps out under braking at {ou} (counter-steer on entry in {n} of {laps} laps). More front brake bias calms the rear.",
+   "why_fr": "L'arrière décroche au freinage à {ou} (contre-braquage en entrée dans {n} tours sur {laps}). Plus de frein à l'avant calme l'arrière.",
+   "dial_en": "Brake bias dial on the wheel: use the closest value.",
+   "dial_fr": "Molette de répartition du volant : prenez la valeur la plus proche."
+  },
+  {
+   "id": "bb_arriere",
+   "symptome": "abs_overuse",
+   "sauf": [
+    "entry_oversteer",
+    "exit_oversteer"
+   ],
+   "chemins": [
+    "InCar.*BrakePressureBias",
+    "BrakePressureBias",
+    "BrakeBias"
+   ],
+   "cle_dial": "bb",
+   "nom_dial": "Brake bias (dial)",
+   "pas": -0.5,
+   "bornes": [
+    45,
+    65
+   ],
+   "permis_fixe": true,
+   "prio": 3,
+   "oppose": [
+    "bb_avant"
+   ],
+   "why_en": "ABS works most of the braking at {ou} ({n} laps). Moving bias rearward uses the rear brakes more and the fronts less.",
+   "why_fr": "L'ABS travaille la plus grande partie du freinage à {ou} ({n} tours). Reculer la répartition sollicite plus l'arrière et moins l'avant.",
+   "dial_en": "Brake bias dial on the wheel: use the closest value.",
+   "dial_fr": "Molette de répartition du volant : prenez la valeur la plus proche."
+  },
+  {
+   "id": "carrossage_moins",
+   "symptome": "camber_high",
+   "seuil": 12,
+   "par_coin": true,
+   "chemins": [
+    "{coin} > Camber"
+   ],
+   "pas": null,
+   "prio": 4,
+   "clic_en": "1 click less negative camber",
+   "clic_fr": "1 cran de carrossage en moins (moins négatif)",
+   "why_en": "Inside of the tire much hotter than outside (more than 12 °C).",
+   "why_fr": "L'intérieur du pneu est beaucoup plus chaud que l'extérieur (plus de 12 °C)."
+  },
+  {
+   "id": "carrossage_plus",
+   "symptome": "camber_low",
+   "seuil": 3,
+   "par_coin": true,
+   "chemins": [
+    "{coin} > Camber"
+   ],
+   "pas": null,
+   "prio": 4,
+   "clic_en": "1 click more negative camber",
+   "clic_fr": "1 cran de carrossage en plus (plus négatif)",
+   "why_en": "Inside and outside of the tire almost the same temperature: the tire is not using its inside edge in corners.",
+   "why_fr": "Intérieur et extérieur du pneu presque à la même température : le pneu n'utilise pas son bord intérieur en virage."
+  },
+  {
+   "id": "tc_moins",
+   "symptome": "speed",
+   "chemins": [
+    "InCar.*Traction",
+    "Traction",
+    "TcSetting"
+   ],
+   "cle_dial": "tc",
+   "nom_dial": "Traction control (dial)",
+   "pas": -1,
+   "bornes": [
+    2,
+    12
+   ],
+   "permis_fixe": true,
+   "prio": 6,
+   "oppose": [
+    "tc_plus"
+   ],
+   "why_en": "No rear slide measured in {laps} laps. Less traction control lets the car accelerate harder out of corners.",
+   "why_fr": "Aucune glisse de l'arrière mesurée en {laps} tours. Moins d'antipatinage laisse la voiture accélérer plus fort en sortie.",
+   "dial_en": "Same thing as the TC dial on your wheel.",
+   "dial_fr": "C'est la même chose que la molette TC du volant."
+  },
+  {
+   "id": "aile_moins",
+   "symptome": "speed",
+   "chemins": [
+    "Rear > .*Wing",
+    "WingAngle",
+    "WingSetting"
+   ],
+   "pas": null,
+   "prio": 7,
+   "oppose": [
+    "aile_plus"
+   ],
+   "clic_en": "1 click less rear wing",
+   "clic_fr": "1 cran d'aileron en moins",
+   "why_en": "Car stable everywhere in {laps} laps. Less rear wing = less drag, more top speed on the straights.",
+   "why_fr": "Voiture stable partout en {laps} tours. Moins d'aileron = moins de traînée, plus de vitesse dans les lignes droites."
+  }
+ ]
+}

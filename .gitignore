@@ -10,3 +10,7 @@ appui_appris.json
 journal_calibration.csv
 journal_temperature.csv
 sons_generes/
+memoire_pilote.json
+derniers_reglages.json
+enregistrements/
+dernier_compte_rendu.txt
