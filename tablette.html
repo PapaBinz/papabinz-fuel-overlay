@@ -227,7 +227,6 @@ function carburant(e) {
   $("cVoit").textContent = [e.voiture, e.piste].filter(Boolean).join(" · ");
   $("cFuel").textContent = e.fuel;
   $("cTours").textContent = e.tours[0]; couleur($("cTours"), e.tours[1]);
-  $("cTours").classList.toggle("clign", e.niveau >= 2 && !e.alerte_pit);
   $("cJusqua").textContent = e.jusqua || "";
   $("cTemps").textContent = e.temps[0]; couleur($("cTemps"), e.temps[1]); $("cTempsP").textContent = e.temps_fuel ? "FUEL " + e.temps_fuel[0] : ""; if (e.temps_fuel) couleur($("cTempsP"), e.temps_fuel[1]);
   $("cAjout").textContent = e.ajout[0]; couleur($("cAjout"), e.ajout[1]); $("cAjoutP").textContent = e.ajout[2] || "";

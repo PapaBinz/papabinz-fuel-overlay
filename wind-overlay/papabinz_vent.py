@@ -46,8 +46,9 @@ from langue_vent import T, POINTS_CARDINAUX
 from lancement_auto import (Visibilite, verrou_instance, avertir_deja_ouvert, sortie_sans_console,
                             demander_premier_plan, ecouter_premier_plan)
 from maj import VerifMaj
+from premier_plan import garder_devant, menu_ouvert
 
-VERSION = "0.3.7"
+VERSION = "0.3.8"
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 F_CONFIG = os.path.join(DOSSIER, "config.json")
 F_DEFAUT = os.path.join(DOSSIER, "config_defaut.json")
@@ -550,7 +551,7 @@ class Overlay:
         """Toutes les 2 s : si Windows ou iRacing a deplace la fenetre, elle revient a sa place.
         Seulement la fenetre de l'overlay : rien n'est envoye a iRacing."""
         try:
-            if self._verrouillee() and self.root.winfo_viewable():
+            if self._verrouillee() and self.root.winfo_viewable() and not menu_ouvert():     # un menu ouvert reste devant
                 a = self.cfg["affichage"]
                 if (self.root.winfo_x(), self.root.winfo_y()) != (a["x"], a["y"]):
                     self.root.geometry(f"+{a['x']}+{a['y']}")
@@ -714,6 +715,7 @@ class Overlay:
     def demarrer(self):
         self.root.after(100, self._boucle)
         self.root.after(2000, self._garder_position)
+        garder_devant(self.root)              # version 0.3.8
         self.root.after(8000, self._debut_maj)
         self.root.mainloop()
 

@@ -2,6 +2,8 @@
 """
 Outil non officiel, non affilie a iRacing.com Motorsport Simulations, LLC. iRacing est une marque
 d'iRacing.com Motorsport Simulations, LLC ; le nom sert seulement a dire avec quel simulateur l'outil fonctionne.
+Version 0.9.32 : le menu du clic droit et les petites fenetres restent devant tous les overlays.
+Version 0.9.31 : plus aucun clignotement rapide quand le fuel est bas ; seul le PIT rouge, 2 s toutes les 15 s.
 Version 0.9.30 : dernier tour de fuel, un seul flash PIT de 2 s toutes les 15 s ; le bandeau reste visible entre deux.
 Version 0.9.29 : essai et qualification, PIT clignote toujours au dernier tour de fuel, même à 0 L.
 Version 0.9.28 : bandeau PIT OPEN, temps de course et temps de fuel, plancher de sécurité en course.
@@ -49,8 +51,9 @@ from pneus_deck import CommandesPneus
 from economie import Economie
 from serveur_web import ServeurWeb
 from maj import VerifMaj
+from premier_plan import garder_devant, menu_ouvert
 
-VERSION = "0.9.30"
+VERSION = "0.9.32"
 NOTICE = "Outil non officiel, non affilié à iRacing (iRacing est une marque d'iRacing.com Motorsport Simulations, LLC)"
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 F_CONFIG = os.path.join(DOSSIER, "config.json")
@@ -661,7 +664,7 @@ class Overlay:
         """Toutes les 2 s : si Windows ou iRacing a deplace la fenetre, elle revient a sa place
         et reste au premier plan. Seulement la fenetre de l'overlay : rien n'est envoye a iRacing."""
         try:
-            if self._verrouillee() and self.root.winfo_viewable():
+            if self._verrouillee() and self.root.winfo_viewable() and not menu_ouvert():     # un menu ouvert reste devant
                 a = self._aff()
                 x, y = a.get("x"), a.get("y")
                 if x is not None and y is not None and (self.root.winfo_x(), self.root.winfo_y()) != (x, y):
@@ -1451,6 +1454,7 @@ class Overlay:
         self.root.after(100, self._boucle)
         self.root.after(350, self._clignoter)
         self.root.after(2000, self._garder_position)          # version 0.9.26
+        garder_devant(self.root)                             # version 0.9.32
         self.root.after(2100, self.trafic._garder_position)
         self.root.after(8000, self._debut_maj)                # version 0.9.27
         self.root.mainloop()
@@ -2138,8 +2142,6 @@ class Overlay:
         if c.get("tours_carburant") is None:
             return "--", self.GRIS
         coul = self.COULEURS[self.niveau]
-        if self.niveau >= 2 and self.clignote and not self.alerte_pit:
-            coul = "#ffffff"
         return fmt(c["tours_carburant"]), coul
 
     def _texte_temps(self):
@@ -2372,7 +2374,7 @@ class Overlay:
             return "", "aucun arrêt nécessaire", GRIS_F, "#c4ccd4"
         ouv, avant = self._fenetre()
         if ouv is True:
-            blanc = time.time() - self._t_ouverte < 6 and self.clignote      # 6 s de clignotement a l'ouverture
+            blanc = time.time() - self._t_ouverte < 2      # version 0.9.31 : une seule fois, 2 s, a l'ouverture
             return ("PIT OPEN", f"{c.get('a_ajouter')} L pour finir",
                     "#ffffff" if blanc else VERT, VERT if blanc else "#ffffff")
         if ouv is False:
@@ -2459,15 +2461,16 @@ class Overlay:
         compact = self.mode == "compact"
         if self._plein_ecran_pit():
             return
-        # cadre rouge clignotant quand le carburant est bas
+        # cadre rouge fixe quand le carburant est bas (version 0.9.31 : il ne clignote plus)
         if self.niveau >= 2:
-            if self.clignote or self.alerte_pit:       # version 0.9.30 : fixe au dernier tour
-                c.create_rectangle(1, 1, self.W - 2, self.H - 2, outline="#ff3b3b", width=max(2, int(4 * s)))
+            c.create_rectangle(1, 1, self.W - 2, self.H - 2, outline="#ff3b3b", width=max(2, int(4 * s)))
         # version 0.9.20 : le contour vert / orange (bon moment pour passer au puits ?) est dans Pit Exit
         self._entete(compact)
         if not self.connecte or not self.modele:
             c.create_text(self.W / 2, self.H / 2, text="En attente d'iRacing...",
                           fill=self.GRIS, font=(POLICE, int(12 * s), "bold"))
+            c.create_text(self.W / 2, self.H / 2 + 22 * s, text=f"Fuel {VERSION}",      # version 0.9.31
+                          fill=self.GRIS, font=(POLICE, int(9 * s)))
             return
         if not self.src.get("IsOnTrack") and not self.demo:
             c.create_text(self.W / 2, self.H / 2, text="Montez dans la voiture",
@@ -2500,8 +2503,6 @@ class Overlay:
             coul = self.CYAN                              # pas encore de mesure
         else:
             coul = self.COULEURS[self.niveau]
-            if self.niveau >= 2 and self.clignote and not self.alerte_pit:
-                coul = "#ffffff"
         if frac > 0:
             c.create_rectangle(x1 + 1, y1 + 1, x1 + max(larg * frac, 2), y2, fill=coul, outline="")
         besoin = d.get("besoin")

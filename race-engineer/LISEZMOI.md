@@ -1,4 +1,4 @@
-# PapaBinZ Race Engineer — pour iRacing (v0.2)
+# PapaBinZ Race Engineer — pour iRacing (v0.2.2)
 
 Outil gratuit et non officiel, non affilié à iRacing.com Motorsport Simulations, LLC et non approuvé par celle-ci. iRacing est une marque de commerce d'iRacing.com Motorsport Simulations, LLC.
 
@@ -7,6 +7,14 @@ Outil gratuit et non officiel, non affilié à iRacing.com Motorsport Simulation
 La version 0.2 garde l'enregistreur de la 0.1.2 et lui ajoute l'ingénieur. Après chaque relais, quand vous vous arrêtez dans votre stand, un compte rendu s'ouvre : ce qui s'est passé, le résultat du dernier changement, et un seul changement à essayer pour le relais suivant. L'ingénieur apprend avec vous, et seulement avec vous.
 
 Il respecte la règle iRacing : il lit seulement le SDK officiel (télémétrie publique et réglage du garage). Il n'envoie rien à iRacing, ne change aucun réglage lui-même et ne touche ni au volant ni aux pédales. C'est vous qui faites le changement au garage ou à la molette. Il ne fait aucun son.
+
+## Nouveau dans la version 0.2.2
+- **Menu du clic droit toujours devant** : aucun overlay PapaBinZ ne passe plus par-dessus.
+
+## Nouveau dans la version 0.2.1
+- **Position verrouillée**, cochée par défaut. Pour déplacer la fenêtre : clic droit, décochez « Lock position », glissez-la, puis recochez.
+- **Avis de mise à jour** : une fois par jour, le programme lit la liste publique des versions sur GitHub. Rien n'est téléchargé ni installé tout seul. L'avis ne s'affiche jamais pendant un relais et se désactive dans le menu du clic droit.
+- Les règles et les conseils n'ont pas changé.
 
 ## Nouveau dans la version 0.2
 
@@ -40,7 +48,7 @@ Dans la télémétrie de chaque tour propre, il repère les virages (baisses de 
 - **Le propriétaire.** Le premier compte iRacing vu par le programme devient le propriétaire. Son numéro de membre (DriverUserID, donné par le SDK) est noté dans `config.json`, section `pilote`. Seuls les tours de ce compte remplissent la mémoire.
 - **Un autre pilote** sur votre PC (ou une séance d'équipe où ce n'est pas vous dans la voiture) reçoit quand même un compte rendu, mais **rien n'est appris**. Le bas du panneau l'indique : `Learning OFF: ... is not the owner`. Quand c'est vous : `Learning ON · <votre nom> only`.
 - **Ce qu'il retient**, par voiture et par piste : la carte des virages, le résumé de chaque relais, chaque changement et son verdict, votre meilleur passage de chaque virage et votre meilleur tour. Avec le temps, il vous dira par exemple « point faible habituel : virage 4 » (sur vos 8 derniers relais) ou « plus lent que votre meilleur passage de ce virage ». Il ne vous proposera plus un changement qui a déjà été pire pour vous à cette piste.
-- **Tout reste sur votre PC**, dans `memoire_pilote.json`. Aucun envoi sur Internet, aucun compte à créer.
+- **Tout reste sur votre PC**, dans `memoire_pilote.json`. Vos données ne sont jamais envoyées sur Internet, aucun compte à créer. Seul accès à Internet : la lecture de la liste des versions sur GitHub, une fois par jour, désactivable.
 
 ### Le menu (clic droit)
 - `Show last report` : rouvrir le dernier compte rendu. `Open report file` : l'ouvrir en texte.
@@ -63,7 +71,7 @@ Les règles de l'ingénieur sont dans le dossier `regles\` : `mclaren_720s_gt3_e
 
 ## Installation
 
-**Vous avez déjà une version 0.1.x :** fermez-la, puis décompressez la 0.2 par-dessus. Vos réglages (`config.json`), votre mémoire et vos enregistrements ne sont pas dans le zip : ils ne sont pas remplacés. Si vous avez modifié les fichiers du dossier `regles`, gardez-en une copie avant.
+**Vous avez déjà une version 0.1.x ou 0.2 :** fermez-la, puis décompressez la 0.2.2 par-dessus. Vos réglages (`config.json`), votre mémoire et vos enregistrements ne sont pas dans le zip : ils ne sont pas remplacés. Si vous avez modifié les fichiers du dossier `regles`, gardez-en une copie avant.
 
 **Avec Wind & Draft :** utilisez la version 0.3.5 ou plus récente. Les versions plus anciennes ne s'ouvrent pas en même temps que Race Engineer.
 
@@ -85,7 +93,7 @@ Double-cliquez sur `demarrage_auto_activer.bat`, une seule fois. L'enregistreur 
 - `Next change` : le changement proposé, en jaune (par exemple `Traction control setting: 4 (TC) → 5 (TC)`). S'il n'y a pas encore de compte rendu, il affiche le nombre de réglages changés et le dernier changement.
 - `Fixed setup` : Yes en réglage fixe, No en réglage libre, ? si iRacing ne le dit pas.
 - La ligne du bas : `Learning ON · <nom> only`, ou un message (par exemple `In pit stall · writing report...`).
-- Clic gauche et glisser : déplacer. Molette ou boutons [–] [+] : taille. Clic droit : menu.
+- Clic gauche et glisser : déplacer (si la position est déverrouillée). Molette ou boutons [–] [+] : taille. Clic droit : menu.
 
 ## Ce qu'il enregistre
 

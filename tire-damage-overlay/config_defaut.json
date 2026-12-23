@@ -1,0 +1,83 @@
+{
+  "affichage": {
+    "x": 200,
+    "y": 200,
+    "echelle": 1.2,
+    "opacite": 0.9,
+    "mode": "detaille",
+    "silhouette": "auto"
+  },
+  "alertes": {
+    "seuil_jaune": 70,
+    "seuil_orange": 50,
+    "seuil_rouge": 30,
+    "voix_a_partir_du_niveau": 2,
+    "rappel_rouge_secondes": 30,
+    "alerte_blocage": true,
+    "alerte_patinage": true,
+    "seuil_blocage_ratio": 0.8,
+    "seuil_patinage_ratio": 1.12
+  },
+  "sons": {
+    "muet": false,
+    "bips_actifs": true,
+    "voix_active": true,
+    "vitesse_voix": 175,
+    "volume_voix": 1.0,
+    "volumes": {
+      "jaune": 0.35,
+      "orange": 0.6,
+      "rouge": 1.0,
+      "surchauffe": 0.85,
+      "froid": 0.5,
+      "temperature_ok": 0.4,
+      "blocage": 0.4,
+      "patinage": 0.4
+    },
+    "fichier_son_rouge_personnalise": ""
+  },
+  "modele": {
+    "taux_usure_par_tour_defaut": 0.8,
+    "taux_usure_par_km_defaut": 0.114,
+    "transfert_lateral": 0.45,
+    "transfert_longitudinal": 0.35,
+    "inverser_lateral": false,
+    "multiplicateur_blocage": 4.0,
+    "multiplicateur_patinage": 2.5,
+    "temperature_piste_reference": 30.0,
+    "sensibilite_temperature": 0.012
+  },
+  "temperature": {
+    "temperature_cible_moyenne": 85,
+    "seuil_froid": 60,
+    "seuil_surchauffe": 105,
+    "constante_de_temps_s": 90,
+    "alerte_surchauffe": true,
+    "rappel_surchauffe_secondes": 45,
+    "alerte_pneus_froids": true,
+    "annonce_pneus_en_temperature": true,
+    "lissage_s": 15,
+    "duree_min_surchauffe_s": 3
+  },
+  "incident_devant": {
+    "actif": true,
+    "secondes": 5.0,
+    "vitesse_lente_pct": 40,
+    "hors_piste": true,
+    "confirmation_s": 0.5
+  },
+  "degats": {
+    "actif": true,
+    "seuil_impact_g": 2.0,
+    "seuil_moyen_g": 3.5,
+    "seuil_fort_g": 6.0,
+    "clignoter_s": 15,
+    "perte_appui": true,
+    "perte_appui_pct": 30,
+    "vitesse_min_kmh": 130,
+    "attente_s": 1.0,
+    "fenetre_s": 0.6,
+    "surveiller_apres_impact_s": 90,
+    "plein_ecran_s": 3
+  }
+}

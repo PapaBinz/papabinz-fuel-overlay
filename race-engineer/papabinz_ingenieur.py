@@ -2,9 +2,11 @@
 """
 PapaBinZ Race Engineer 0.2 - enregistreur + ingenieur (apprend avec vous, et seulement vous)
 ==========================================================================================
-Version 0.2.0
+Version 0.2.2 : le menu du clic droit et les petites fenetres restent devant tous les overlays.
+Version 0.2.1 : position verrouillee (menu du clic droit) et avis de mise a jour (GitHub, une fois par jour).
 Apres chaque relais (retour au stand) : compte rendu ENGINEER / TIRES / DRIVING, un seul changement
-de reglage, et la partie pilotage a part. Tout est calcule sur votre PC (aucun reseau, aucun credit).
+de reglage, et la partie pilotage a part. Tout est calcule sur votre PC (aucun credit).
+Seul acces internet : la liste publique des versions sur GitHub, une fois par jour, desactivable.
 Lancement :   python papabinz_ingenieur.py          (avec iRacing)
               python papabinz_ingenieur.py --demo   (simulation, sans iRacing)
               pythonw papabinz_ingenieur.py --auto  (demarrage de Windows : cache sans iRacing)
@@ -17,7 +19,7 @@ Ce qu'il enregistre, dans enregistrements/<date>_<voiture>_<piste>/ :
   - les informations de seance (reglage fixe ou libre) et la liste des variables disponibles.
 
 Lecture seule du SDK officiel d'iRacing : il n'envoie rien a iRacing et ne touche a rien.
-Clic gauche + glisser : deplacer      Clic droit : menu      Molette : taille
+Clic gauche + glisser : deplacer (si deverrouille)      Clic droit : menu      Molette : taille
 """
 import csv
 import glob
@@ -37,9 +39,11 @@ from datetime import datetime
 from lancement_auto import Visibilite, verrou_instance, avertir_deja_ouvert, sortie_sans_console
 import analyse_relais
 import conseils
+from maj import VerifMaj
+from premier_plan import garder_devant, menu_ouvert
 from memoire_pilote import MemoirePilote
 
-VERSION = "0.2.0"
+VERSION = "0.2.2"
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 F_CONFIG = os.path.join(DOSSIER, "config.json")
 F_MEMOIRE = os.path.join(DOSSIER, "derniers_reglages.json")
@@ -51,7 +55,7 @@ WINDOWS = sys.platform.startswith("win")
 POLICE = "Segoe UI" if WINDOWS else "helvetica"
 
 CONFIG_DEFAUT = {
-    "affichage": {"x": 200, "y": 560, "echelle": 1.0, "opacite": 0.9},
+    "affichage": {"x": 200, "y": 560, "echelle": 1.0, "opacite": 0.9, "verrou": True},
     "enregistrement": {"frequence_hz": 30, "ecart_tour_lent_pct": 3.0, "tours_propres_min": 3},
     "ingenieur": {"langue": "en", "apprendre": True, "ouvrir_compte_rendu_au_stand": True},
     "pilote": {"user_id": None, "nom": ""},
@@ -1047,6 +1051,7 @@ class Overlay:
         self.vu_rapport = 0
         self.rapport_a_ouvrir = False
         self.etait_en_relais = False
+        self.maj = VerifMaj(VERSION, r"^engineer-v(\d+(?:\.\d+)+)$", self.cfg.setdefault("mise_a_jour", {}))
         self._construire_fenetre()
         self.visib = Visibilite(self.root, auto and not demo)
 
@@ -1092,9 +1097,18 @@ class Overlay:
         self.menu.add_cascade(label="Size", menu=taille)
         self.menu.add_command(label="More transparent", command=lambda: self._opacite(-0.08))
         self.menu.add_command(label="Less transparent", command=lambda: self._opacite(0.08))
+        self.var_verrou = tk.BooleanVar(self.root, value=self._verrouillee())
+        self.menu.add_checkbutton(label="Lock position (the window stays in place)",
+                                  variable=self.var_verrou, command=self._basculer_verrou)
         self.menu.add_separator()
         self.menu.add_command(label="Open recordings folder", command=self._ouvrir_dossier)
         self.menu.add_command(label="Prepare files to send (zip)", command=self._preparer_envoi)
+        self.menu.add_separator()
+        self.var_maj = tk.BooleanVar(self.root, value=bool(self.maj.r.get("actif", True)))
+        self.menu.add_checkbutton(label="Check for updates (GitHub, once a day)",
+                                  variable=self.var_maj, command=self._basculer_maj)
+        self.menu.add_command(label="Update: open the releases page", command=self.maj.ouvrir_page)
+        self._menu_maj = self.menu.index("end")
         self.menu.add_separator()
         self.menu.add_command(label="Quit", command=self.quitter)
         self._redimensionner()
@@ -1126,6 +1140,7 @@ class Overlay:
     def _debut_glisser(self, e):
         self._dx, self._dy = e.x, e.y
         self._sur_bouton = False
+        self._averti = False
         for x1, y1, x2, y2, action in self.boutons:
             if x1 <= e.x <= x2 and y1 <= e.y <= y2:
                 self._sur_bouton = True
@@ -1135,16 +1150,79 @@ class Overlay:
     def _glisser(self, e):
         if getattr(self, "_sur_bouton", False):
             return
+        if self._verrouillee():
+            if abs(e.x - self._dx) + abs(e.y - self._dy) > 12 and not self._averti:
+                self._averti = True
+                self.message = ("Position locked: right-click to unlock", time.time() + 3)
+            return
         x = self.root.winfo_x() + e.x - self._dx
         y = self.root.winfo_y() + e.y - self._dy
         self.root.geometry(f"+{x}+{y}")
 
     def _sauver(self):
         a = self.cfg["affichage"]
-        a["x"], a["y"] = self.root.winfo_x(), self.root.winfo_y()
+        if not self._verrouillee():             # verrouillee : la place gardee ne change pas
+            a["x"], a["y"] = self.root.winfo_x(), self.root.winfo_y()
         a["echelle"], a["opacite"] = round(self.echelle, 2), self.alpha
         if not self.demo:
             sauver_json(F_CONFIG, self.cfg)
+
+    # ------------------------------------------------------------ position verrouillee (version 0.2.1)
+    def _verrouillee(self):
+        return bool(self.cfg["affichage"].get("verrou", True))
+
+    def _basculer_verrou(self):
+        a = self.cfg["affichage"]
+        if not self._verrouillee():
+            a["x"], a["y"] = self.root.winfo_x(), self.root.winfo_y()
+            a["verrou"] = True
+            texte = "Position locked"
+        else:
+            a["verrou"] = False
+            texte = "Position unlocked: drag to move"
+        self.var_verrou.set(self._verrouillee())
+        self._sauver()
+        self.message = (texte, time.time() + 3)
+
+    def _garder_position(self):
+        """Toutes les 2 s : si Windows ou iRacing a deplace la fenetre, elle revient a sa place."""
+        try:
+            if self._verrouillee() and self.root.winfo_viewable() and not menu_ouvert():     # un menu ouvert reste devant
+                a = self.cfg["affichage"]
+                if (self.root.winfo_x(), self.root.winfo_y()) != (a["x"], a["y"]):
+                    self.root.geometry(f"+{a['x']}+{a['y']}")
+                    self.root.lift()
+                self.root.attributes("-topmost", True)
+        except tk.TclError:
+            pass
+        self.root.after(2000, self._garder_position)
+
+    # ------------------------------------------------------------ mise a jour (version 0.2.1)
+    def _debut_maj(self):
+        self._menu_mise_a_jour()
+        if self.maj.lancer():
+            self.root.after(1000, self._suivre_maj, 30)
+
+    def _suivre_maj(self, essais):
+        if self.maj.termine():
+            self._sauver()
+            self._menu_mise_a_jour()
+        elif essais > 0:
+            self.root.after(1000, self._suivre_maj, essais - 1)
+
+    def _menu_mise_a_jour(self):
+        d = self.maj.disponible()
+        self.menu.entryconfig(self._menu_maj, label=(f"Update available: version {d[0]} (open the page)"
+                                                      if d else "Update: open the releases page"))
+
+    def _basculer_maj(self):
+        self.maj.r["actif"] = not self.maj.r.get("actif", True)
+        self.var_maj.set(self.maj.r["actif"])
+        self._sauver()
+        self.message = ("Updates: check on" if self.maj.r["actif"] else "Updates: check off", time.time() + 3)
+        self._menu_mise_a_jour()
+        if self.maj.r["actif"] and self.maj.lancer(force=True):
+            self.root.after(1000, self._suivre_maj, 30)
 
     def _zoom(self, d):
         self.echelle = round(min(max(self.echelle + d, 0.4), 3.0), 2)
@@ -1229,6 +1307,10 @@ class Overlay:
     def demarrer(self):
         self.enreg.start()
         self.root.after(200, self._boucle)
+        self.root.after(2000, self._garder_position)
+        garder_devant(self.root)
+        if not self.demo:
+            self.root.after(8000, self._debut_maj)
         self.root.mainloop()
 
     def _boucle(self):
@@ -1304,6 +1386,12 @@ class Overlay:
         if not e["connecte"]:
             c.create_text(self.W / 2, (h + (self.TAILLE[1] - h) / 2) * s, text="Waiting for iRacing...",
                           fill=self.GRIS, font=f(12))
+            d = self.maj.disponible()
+            msg, fin = self.message
+            bas, coul = ((msg, self.CYAN) if time.time() < fin else
+                         (f"New version {d[0]} available (right-click)", self.JAUNE) if d else
+                         (f"Race Engineer {VERSION}", self.GRIS))
+            c.create_text(self.W / 2, 124 * s, text=bas, fill=coul, font=f(9))
             return
         # ligne 1 : etat du relais
         if e["enregistre"]:
@@ -1351,6 +1439,9 @@ class Overlay:
         actif = time.time() < fin
         bas = msg if actif else (e.get("apprentissage") or "Engineer: report after each run in your pit stall")
         coul = self.CYAN if actif else (self.ROUGE if "OFF" in bas else "#7f8a95")
+        d = self.maj.disponible()
+        if d and not actif and not e["enregistre"]:      # jamais pendant un relais
+            bas, coul = f"New version {d[0]} available (right-click)", self.JAUNE
         c.create_text(12 * s, 162 * s, anchor="w", text=bas[:58], fill=coul, font=f(8, False))
 
     STYLES = {"titre": ("TEXTE", 10, True), "sous": ("CYAN", 9, True), "normal": ("TEXTE", 9, False),

@@ -187,7 +187,8 @@ class DetecteurDegats:
             for nom, vars_ in CANAUX.items():
                 if all(src.get(v) is not None for v in vars_):
                     self.canal = nom
-                    self.journal(f"Downforce loss: data '{ {"hauteur": "ride height", "amortisseur": "shock"}[nom] }' ({', '.join(vars_)})")
+                    source = {"hauteur": "ride height", "amortisseur": "shock"}[nom]   # compatible Python 3.8 et plus
+                    self.journal(f"Downforce loss: data '{source}' ({', '.join(vars_)})")
                     break
             else:
                 if not getattr(self, "_sans_canal_note", False):

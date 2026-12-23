@@ -4,6 +4,7 @@ PapaBinZ Tire/Damage Overlay - Usure et temperature des pneus estimees en temps 
 =================================================================================
 Unofficial tool, not affiliated with iRacing.com Motorsport Simulations, LLC. iRacing is a trademark
 of iRacing.com Motorsport Simulations, LLC; the name is only used to say which simulator the tool works with.
+Version 0.21 (the right-click menu and small windows stay in front of all the overlays)
 Version 0.20 (update notice: GitHub, once a day, right-click menu, can be turned off)
 Version 0.19 (damage colour follows the impact force, impact index % on the hit zone, graded downforce loss)
 Version 0.18 (alerts flash 10 s only, then stay in steady colour)
@@ -40,6 +41,7 @@ from incident_devant import DetecteurIncident, DEFAUT_INCIDENT
 from langue_pneus import traduire, traduire_voix
 from serveur_web import ServeurWeb
 from maj import VerifMaj
+from premier_plan import garder_devant, menu_ouvert
 from degats import DetecteurDegats, DEFAUT_DEGATS, ZONES
 from lancement_auto import Visibilite, verrou_instance, avertir_deja_ouvert, sortie_sans_console
 from modele_usure import (ModeleUsure, ModeleTemperature, PNEUS, NOMS_FR,
@@ -47,7 +49,7 @@ from modele_usure import (ModeleUsure, ModeleTemperature, PNEUS, NOMS_FR,
                           lire_bandes_temperature)
 
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
-VERSION = "0.20"                       # version 0.20 : sert a l'avis de mise a jour
+VERSION = "0.21"                       # version 0.20 : sert a l'avis de mise a jour
 F_CONFIG = os.path.join(DOSSIER, "config.json")
 F_CALIB = os.path.join(DOSSIER, "calibrations.json")
 F_JOURNAL = os.path.join(DOSSIER, "journal_calibration.csv")
@@ -442,7 +444,13 @@ class Overlay:
     ABREV = {"LF": "FL", "RF": "FR", "LR": "RL", "RR": "RR"}
 
     def __init__(self, demo=False, auto=False):
+        # version 0.21 : le zip contient config_defaut.json ; config.json (vos reglages) est cree au premier
+        # lancement, donc une mise a jour ne le remplace jamais
         self.cfg = charger_json(F_CONFIG, None)
+        if self.cfg is None and not os.path.exists(F_CONFIG):
+            self.cfg = charger_json(os.path.join(DOSSIER, "config_defaut.json"), None)
+            if self.cfg is not None:
+                sauver_json(F_CONFIG, self.cfg)
         if self.cfg is None:
             raise SystemExit("config.json is missing or invalid.")
         # version 0.20 : avis de mise a jour (etiquettes tire-v0.x du depot GitHub)
@@ -661,7 +669,7 @@ class Overlay:
         """Toutes les 2 s : si Windows ou iRacing a deplace la fenetre, elle revient a sa place
         et reste au premier plan. Seulement la fenetre de l'overlay : rien n'est envoye a iRacing."""
         try:
-            if self._verrouillee() and self.root.winfo_viewable():
+            if self._verrouillee() and self.root.winfo_viewable() and not menu_ouvert():     # un menu ouvert reste devant
                 a = self.cfg["affichage"]
                 x, y = a.get("x"), a.get("y")
                 if x is not None and y is not None and (self.root.winfo_x(), self.root.winfo_y()) != (x, y):
@@ -863,6 +871,7 @@ class Overlay:
         self.root.after(100, self._boucle)
         self.root.after(350, self._clignoter)
         self.root.after(2000, self._garder_position)          # version 0.17
+        garder_devant(self.root)                             # version 0.21
         self.root.after(8000, self._debut_maj)                # version 0.20
         self.root.mainloop()
 

@@ -1,4 +1,4 @@
-# PapaBinZ Wind & Draft — for iRacing (v0.3.7)
+# PapaBinZ Wind & Draft — for iRacing (v0.3.8)
 
 Unofficial tool, not affiliated with or endorsed by iRacing.com Motorsport Simulations, LLC. iRacing is a trademark of iRacing.com Motorsport Simulations, LLC.
 
@@ -15,6 +15,7 @@ Unofficial tool, not affiliated with or endorsed by iRacing.com Motorsport Simul
 - "Side by side" when a car is next to you (no slipstream then).
 - **Car shape by category (new in 0.2):** GT, prototype, open-wheel or touring / stock car. In automatic mode it follows the car name, folder and class read from the official SDK (DriverInfo), for your car and for the car ahead. You can also pick it yourself: right-click > "Car shape". The shapes are generic PapaBinZ drawings, not iRacing or manufacturer images, and the shape is only a visual cue: the wind and draft numbers are the same for every car.
 
+- **0.3.8:** the right-click menu now stays in front of all the PapaBinZ overlays. Before, every 2 seconds an overlay could cover the open menu.
 - **0.3.7:** the turning air lines and white arrows around the car are gone by default (they kept spinning in corners). To the right of the car, one word now says where the wind hits you: HEAD, TAIL, SIDE L or SIDE R, with the wind speed in km/h. It only changes on straights, after the new direction has lasted 2 seconds. Above the word there is always a small cloud, a quick visual cue for the weather: grey cloud with rain drops when rain is falling, grey cloud when the sky is mostly cloudy or overcast, or at night (smiling and not blowing below 8 km/h of wind, blowing from 8 km/h), and otherwise a cloud with the sun (smiling and not blowing below 8 km/h of wind, blowing from 8 km/h). When iRacing does not give the sky, the cloud with the sun is shown. iRacing gives no forecast. The old lines are still in right-click > "Air lines and arrows around the car (old display)". New values read (official SDK, read only): Skies, SolarAltitude, YawRate. Cloud drawings by PapaBinZ.
 - **0.3.6:** the dark drop shadow under the cars is gone. It fell down and to the right, so it was not symmetric around the bumpers and hid part of the slipstream beam between the two cars.
 - **Fix in 0.3.5:** Wind & Draft did not open when PapaBinZ Race Engineer was running, because both used the same local single-copy lock (port 47833). Wind now uses its own port, 47834. Nothing else changes.
@@ -55,7 +56,7 @@ Read-only: it uses only the official iRacing SDK (via pyirsdk). It never sends i
 
 ---
 
-# PapaBinZ Wind & Draft — pour iRacing (v0.3.7)
+# PapaBinZ Wind & Draft — pour iRacing (v0.3.8)
 
 Outil non officiel, non affilié à iRacing.com Motorsport Simulations, LLC et non approuvé par celle-ci. iRacing est une marque de commerce d'iRacing.com Motorsport Simulations, LLC.
 

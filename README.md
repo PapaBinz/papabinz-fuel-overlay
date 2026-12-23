@@ -8,11 +8,15 @@ A small, free fuel overlay for iRacing, written in Python. It measures your fuel
 
 > **Unofficial tool.** This is a free, personal, community project. It is not affiliated with, endorsed by or sponsored by iRacing.com Motorsport Simulations, LLC. iRacing is a trademark of iRacing.com Motorsport Simulations, LLC. The name is only used to say which simulator the tool works with. No iRacing logo is used.
 
+**New in 0.9.32:** the right-click menu and the small windows (amount to type, messages) now stay in front of all the PapaBinZ overlays. Before, every 2 seconds an overlay could cover the open menu. Update the other overlays too for the cleanest result.
+
+**New in 0.9.31:** no more fast blinking when fuel is low. The red frame and the numbers stay steady, and only the full red PIT shows, for 2 seconds every 15 seconds, when it is time to refuel. The PIT OPEN band no longer blinks when it opens: it changes colour once, for 2 seconds. The yellow "incident ahead" alert and the GO signal in the pits are unchanged. The version number is shown while the overlay waits for iRacing.
+
 **New in 0.9.30:** calmer last lap. The full red PIT now shows for 2 seconds every 15 seconds (`flash_pit_s` in config.json) instead of every other second, and the rest stays steady. The PIT OPEN band stays visible between flashes. In practice and qualifying the band says "PIT, last lap of fuel".
 
 **New in 0.9.29:** in practice, qualifying and warmup, the red PIT flash always shows on the last lap of fuel, even if the amount to add is 0 L. When fuel gets low and the amount is still 0 L, the overlay also says "0 L: ADD FUEL". The amount itself is never changed for you outside races.
 
-**New in 0.9.28:** **PIT OPEN**. A large band shows when one stop is enough to finish: green "PIT OPEN" with the litres to finish (it blinks for a few seconds when it opens), grey "TOO EARLY" with the number of laps before it opens, orange "PIT, another stop will be needed" if fuel is low before it opens. It takes your margin and the series tank limit into account. PIT OPEN is about fuel only: traffic at the pit exit is in Pit Exit. If iRacing reports that the pit lane is closed, the band says "PIT CLOSED".
+**New in 0.9.28:** **PIT OPEN**. A large band shows when one stop is enough to finish: green "PIT OPEN" with the litres to finish, grey "TOO EARLY" with the number of laps before it opens, orange "PIT, another stop will be needed" if fuel is low before it opens. It takes your margin and the series tank limit into account. PIT OPEN is about fuel only: traffic at the pit exit is in Pit Exit. If iRacing reports that the pit lane is closed, the band says "PIT CLOSED".
 
 ![PIT OPEN band: green when one stop is enough, grey when it is too early, orange when another stop will be needed (demo)](screenshots/pit_open.png)
 
