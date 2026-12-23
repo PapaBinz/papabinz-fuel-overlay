@@ -13,6 +13,9 @@ A small, free fuel overlay for iRacing, written in Python. It measures your fuel
 **New in 0.9.29:** in practice, qualifying and warmup, the red PIT flash always shows on the last lap of fuel, even if the amount to add is 0 L. When fuel gets low and the amount is still 0 L, the overlay also says "0 L: ADD FUEL". The amount itself is never changed for you outside races.
 
 **New in 0.9.28:** **PIT OPEN**. A large band shows when one stop is enough to finish: green "PIT OPEN" with the litres to finish (it blinks for a few seconds when it opens), grey "TOO EARLY" with the number of laps before it opens, orange "PIT, another stop will be needed" if fuel is low before it opens. It takes your margin and the series tank limit into account. PIT OPEN is about fuel only: traffic at the pit exit is in Pit Exit. If iRacing reports that the pit lane is closed, the band says "PIT CLOSED".
+
+![PIT OPEN band: green when one stop is enough, grey when it is too early, orange when another stop will be needed (demo)](screenshots/pit_open.png)
+
 **Two times:** race time left and fuel time left (laps left x average lap time) are shown together, at the top right.
 **Safety minimum in races (AUTO):** your - / + buttons, a typed amount or a black box change can add fuel, but no longer go below the amount calculated to finish. To put less on purpose, switch to MANUEL. The amount also uses the last clean lap when it burned more than the average (`conso_prudente` in config.json).
 **Red warning:** "X L SHORT TO FINISH" if you leave the pits with too little fuel. In practice, 0 L no longer hides the low fuel alert. These are estimates: a crash, a long caution or a change of pace can still change the need.
