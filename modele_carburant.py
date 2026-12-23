@@ -23,6 +23,7 @@ class ModeleCarburant:
         c = cfg["calcul"]
         self.nb_tours = int(c.get("tours_moyenne", 5))
         self.prudent = bool(c.get("mode_prudent", False))
+        self.plan_prudent = bool(c.get("conso_prudente", True))      # version 0.9.28
         self.ecart_lent = float(c.get("ecart_tour_lent_pct", 10)) / 100.0
         self.conso_tours = deque(maxlen=self.nb_tours)
         self.temps_tours = deque(maxlen=self.nb_tours)
@@ -102,6 +103,14 @@ class ModeleCarburant:
                 moy = max(moy, self.derniere_conso)
             return moy
         return self.memoire.get("conso")
+
+    def conso_plan(self):
+        """Version 0.9.28 : conso utilisee pour la quantite a mettre. La plus forte entre la moyenne
+        et le dernier tour propre (un tour avec sortie de piste ou puits ne compte pas)."""
+        moy = self.conso_moyenne()
+        if moy and self.plan_prudent and self.conso_tours:
+            return max(moy, self.conso_tours[-1])
+        return moy
 
     def source_conso(self):
         if self.conso_tours:

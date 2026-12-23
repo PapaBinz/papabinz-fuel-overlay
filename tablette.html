@@ -114,9 +114,10 @@
       <div class="trois">
         <div><div class="lbl" data-t="aBord"></div><div class="gros" id="cFuel">--</div></div>
         <div><div class="lbl" data-t="toursRest"></div><div class="gros" id="cTours">--</div><div class="petit" id="cJusqua" style="color:var(--vert)"></div></div>
-        <div><div class="lbl" data-t="tempsRest"></div><div class="gros" id="cTemps">--</div><div class="petit" id="cTempsP"></div></div>
+        <div><div class="lbl" data-t="tempsRest"></div><div class="gros" id="cTemps">--</div><div class="petit" id="cTempsP" style="font-size:20px;font-weight:700"></div></div>
       </div>
       <div class="barre"><i id="cBarre"></i></div>
+      <div class="cache" id="cPuits" style="justify-content:space-between;align-items:center;gap:12px;padding:8px 12px;border-radius:6px;font-weight:800"><span id="cPuitsG" style="font-size:26px"></span><span id="cPuitsP" style="font-size:18px"></span></div>
       <div class="ajout">
         <div><div class="lbl" data-t="ajout"></div><div class="petit" id="cAjoutP"></div></div>
         <div class="gros" id="cAjout">--</div>
@@ -128,7 +129,6 @@
         <div><span data-t="consoDer"></span><span id="cDer">--</span></div>
         <div><span data-t="consoMoy"></span><span id="cMoy">--</span></div>
         <div><span data-t="course"></span><span id="cCourse">--</span></div>
-        <div><span data-t="fenetre"></span><span id="cFen">--</span></div>
         <div><span data-t="reglages"></span><span id="cRegl">--</span></div>
       </div>
       <div class="trafic" id="cTraf">
@@ -227,16 +227,18 @@ function carburant(e) {
   $("cVoit").textContent = [e.voiture, e.piste].filter(Boolean).join(" · ");
   $("cFuel").textContent = e.fuel;
   $("cTours").textContent = e.tours[0]; couleur($("cTours"), e.tours[1]);
-  $("cTours").classList.toggle("clign", e.niveau >= 2);
+  $("cTours").classList.toggle("clign", e.niveau >= 2 && !e.alerte_pit);
   $("cJusqua").textContent = e.jusqua || "";
-  $("cTemps").textContent = e.temps[0]; couleur($("cTemps"), e.temps[1]); $("cTempsP").textContent = e.temps[2] || "";
+  $("cTemps").textContent = e.temps[0]; couleur($("cTemps"), e.temps[1]); $("cTempsP").textContent = e.temps_fuel ? "FUEL " + e.temps_fuel[0] : ""; if (e.temps_fuel) couleur($("cTempsP"), e.temps_fuel[1]);
   $("cAjout").textContent = e.ajout[0]; couleur($("cAjout"), e.ajout[1]); $("cAjoutP").textContent = e.ajout[2] || "";
   $("cAjout").style.fontSize = /\d L$/.test(e.ajout[0]) && !/^(Plein|Full|Pieno)/.test(e.ajout[0]) ? "" : "min(34px, 7cqw)";
   $("cBoite").textContent = e.boite[0]; couleur($("cBoite"), e.boite[1]);
   const av = $("cAvert");
-  av.textContent = e.message || e.avert || ""; av.classList.toggle("message", !!e.message);
+  av.textContent = e.message || e.avert || ""; av.classList.toggle("message", !!e.message); av.style.color = e.message ? "" : (e.avert_coul || "");
   $("cDer").textContent = e.conso_der; $("cMoy").textContent = e.conso_moy; $("cCourse").textContent = e.course;
-  $("cFen").textContent = e.fenetre[0]; couleur($("cFen"), e.fenetre[1]);
+  const pu = e.puits || ["", ""], bp = $("cPuits"), vu = !!(pu[0] || pu[1]);
+  bp.classList.toggle("cache", !vu); bp.style.display = vu ? "flex" : "";
+  $("cPuitsG").textContent = pu[0]; $("cPuitsP").textContent = pu[1]; bp.style.background = pu[2] || ""; bp.style.color = pu[3] || "";
   $("cRegl").textContent = `${e.marge} · ${e.seuil} ${M("tours")} · ${e.auto ? "AUTO" : M("manuel")}`;
   const s = $("cSortie");
   s.style.background = e.sortie[2]; s.style.color = e.sortie[3];
@@ -249,7 +251,7 @@ function carburant(e) {
   // alertes plein panneau (memes priorites que l'overlay)
   if (e.incident) plein("cPlein", "#ffd200", M("incident"), `${M("devant")} · #${e.incident.num} · ${e.incident.s} s`, true);
   else if (e.depart) plein("cPlein", { GO: "#1f9d55" }[e.depart] || (/^(RISQUE|RISK|RISCHIO)$/.test(e.depart) ? "#ff8c1a" : "#e00000"), e.depart, "");
-  else if (e.alerte_pit) plein("cPlein", "#e00000", "PIT", e.fuel);
+  else if (e.flash_pit) { plein("cPlein", "#e00000", "PIT", e.fuel); $("cPlein").className = "plein"; }
   else plein("cPlein");
 }
 

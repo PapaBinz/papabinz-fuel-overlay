@@ -2,6 +2,9 @@
 """
 Outil non officiel, non affilie a iRacing.com Motorsport Simulations, LLC. iRacing est une marque
 d'iRacing.com Motorsport Simulations, LLC ; le nom sert seulement a dire avec quel simulateur l'outil fonctionne.
+Version 0.9.30 : dernier tour de fuel, un seul flash PIT de 2 s toutes les 15 s ; le bandeau reste visible entre deux.
+Version 0.9.29 : essai et qualification, PIT clignote toujours au dernier tour de fuel, même à 0 L.
+Version 0.9.28 : bandeau PIT OPEN, temps de course et temps de fuel, plancher de sécurité en course.
 Version 0.9.27 : avis de mise à jour (GitHub, 1 fois par jour, menu du clic droit, désactivable).
 Version 0.9.26 : position verrouillée (Fuel et Pit Exit restent à leur place, menu du clic droit).
 Version 0.9.23 : page web pour tablette (menu « Tablette »), lecture seulement.
@@ -47,7 +50,7 @@ from economie import Economie
 from serveur_web import ServeurWeb
 from maj import VerifMaj
 
-VERSION = "0.9.27"
+VERSION = "0.9.30"
 NOTICE = "Outil non officiel, non affilié à iRacing (iRacing est une marque d'iRacing.com Motorsport Simulations, LLC)"
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 F_CONFIG = os.path.join(DOSSIER, "config.json")
@@ -64,12 +67,13 @@ CAUTION = 0x4000 | 0x8000  # irsdk_Flags : drapeau jaune de toute la piste (voit
 
 CONFIG_DEFAUT = {
     "affichage": {"x": 200, "y": 200, "echelle": 1.0, "opacite": 0.9, "mode": "detaille"},
-    "reglages": {"marge_tours": 1.0, "seuil_alerte_tours": 2, "auto": True},
-    "calcul": {"tours_moyenne": 5, "mode_prudent": False, "ecart_tour_lent_pct": 10,
+    "reglages": {"marge_tours": 1.0, "seuil_alerte_tours": 2, "auto": True,
+                 "flash_pit_s": 15},
+    "calcul": {"tours_moyenne": 5, "mode_prudent": False, "conso_prudente": True, "ecart_tour_lent_pct": 10,
                # version 0.9.19 : course au temps, le damier suit le leader
                "fin_au_leader": True, "tour_de_plus_auto": True, "tour_de_plus_seuil_s": 10},
     "envoi": {"ecart_min_litres": 0.5, "decocher_si_suffisant": True, "essai_litres": 10,
-              "suivre_boite_noire": True},     # version 0.9.16 : garder ce que le pilote change ailleurs (Stream Deck)
+              "suivre_boite_noire": True, "plancher_course": True},     # version 0.9.16 : garder ce que le pilote change ailleurs (Stream Deck)
     "stream_deck": {"actif": True, "touches": dict(TOUCHES_DEFAUT)},   # "plan" ajoute au demarrage     # version 0.9.15
     "pneus": {"unite_pression": "kpa", "kpa_par_dixieme": 1.0},     # version 0.9.17 : touches -0.1 ... +0.3
     "sortie_puits": dict(DEFAUT_SORTIE),
@@ -452,7 +456,7 @@ class Overlay:
     GRIS = "#8b949e"
     CYAN = "#5fd4e6"
     JAUNE = "#f1c40f"
-    TAILLES = {"detaille": (380, 380), "compact": (250, 222), "banderole": (1050, 124)}   # version 0.9.20
+    TAILLES = {"detaille": (380, 380), "compact": (250, 250), "banderole": (1050, 124)}   # version 0.9.28 (bandeau PIT OPEN)
     NOM_LONG, NOM_COMPACT, DEMO_COMPACT = "PapaBinZ Fuel", None, "DÉMO · pour iRacing"
 
     def __init__(self, demo=False, auto=False):
@@ -494,6 +498,11 @@ class Overlay:
         self._sur_piste_avant = False
         self.calc = {}
         self.niveau = 0
+        self._fen_ouverte = False        # version 0.9.28 : fenetre d'arret (PIT OPEN)
+        self._t_ouverte = 0.0
+        self._arret_suffisait = False    # l'arret en cours devait suffire pour finir
+        self._manque_suivi = False       # reparti du puits avec trop peu ?
+        self._rappels_plancher = 0
         self.alerte_pit = False          # bandeau PIT : reste allume jusqu'a l'entree des puits
         self.signal_depart = False       # service fini au stand : carre GO / RISQUE / ATTENTION jusqu'a la sortie
                 # boite noire
@@ -506,6 +515,7 @@ class Overlay:
         self.correction_l = 0              # version 0.9.9 : boutons - / + a cote de A AJOUTER (litres)
         self.message = ("", 0.0)
         self.clignote = False
+        self._t_flash = 0.0              # version 0.9.30 : debut du dernier flash PIT
         self.boutons = []
         self._construire_fenetre()
         self.trafic = FenetreTrafic(self)          # version 0.9.20 : sortie des puits dans sa propre fenetre
@@ -950,7 +960,7 @@ class Overlay:
     def _appliquer_correction(self, plan, fuel):
         """Version 0.9.9 : ajoute la correction manuelle (boutons - / +) a la quantite calculee.
         Jamais moins de 0 L, jamais plus que la place libre dans le reservoir."""
-        plan = dict(plan, a_base=plan.get("a_ajouter"), suffisant_base=plan.get("suffisant"))
+        plan = dict(plan, a_base=plan.get("a_ajouter"), suffisant_base=plan.get("suffisant"), remonte=False)
         if plan.get("a_ajouter") is None or (not self.correction_l and self.fixe_l is None):
             return plan
         if self.fixe_l is not None:
@@ -958,11 +968,18 @@ class Overlay:
         else:
             base = 0 if plan.get("suffisant") else plan["a_ajouter"]
             a = base + self.correction_l
+        choix = a
         cap = self.src.capacite()
         if cap and fuel is not None:
             a = min(a, int(math.floor(max(cap - fuel, 0.0))))
         a = max(int(a), 0)
-        return dict(plan, a_ajouter=a, suffisant=(a == 0))
+        # version 0.9.28 : plancher de securite. En course et en AUTO, jamais moins que le calcul.
+        plancher = 0 if plan["suffisant_base"] else plan["a_base"]
+        remonte = (self.auto and self._seance_course() and choix < plancher
+                   and self.cfg["envoi"].get("plancher_course", True))
+        if remonte:
+            a = max(a, plancher)
+        return dict(plan, a_ajouter=a, suffisant=(a == 0), remonte=remonte)
 
     def _base_essai(self):
         """Quantite hors course (essai, qualification, warmup) : 10 L par defaut (version 0.9.14)."""
@@ -1301,15 +1318,6 @@ class Overlay:
             tt, ctt, pt = self._texte_temps()
             g, cg, pg = self._texte_ajout()
             b, cb = self._texte_boite()
-            ouv, avant = self._fenetre()
-            if ouv is True:
-                ft, fc = "ouverte · un arrêt suffit pour finir", "#2ecc71"
-            elif ouv is False:
-                ft, fc = f"dans {fmt(avant)} tour{'s' if avant >= 2 else ''} · trop tôt pour un seul arrêt", self.TEXTE
-            elif d.get("suffisant"):
-                ft, fc = "aucun arrêt nécessaire", self.GRIS
-            else:
-                ft, fc = "--", self.GRIS
             genre = {"tours": "aux tours", "temps": "au temps", "essai": "essai", "damier": "terminée"}.get(d.get("genre"), "")
             dist = d.get("distance")
             sg, sd_, sf, sc = self._texte_sortie()
@@ -1317,17 +1325,18 @@ class Overlay:
             msg, fin = self.message
             e.update({
                 "fuel": T(f"{fmt(d.get('fuel'))} L"),
-                "tours": [T(t), ct], "jusqua": T("jusqu'à l'arrivée") if d.get("suffisant") and d.get("genre") != "damier" else "",
-                "temps": [T(tt), ctt, T(pt)],
+                "tours": [T(t), ct], "jusqua": T("jusqu'à l'arrivée") if d.get("suffisant") and d.get("genre") not in ("damier", "essai") else "",
+                "temps": [T(tt), ctt, T(pt)], "temps_fuel": list(self._texte_temps_fuel()),
+                "puits": [T(x) for x in self._etat_puits()[:2]] + list(self._etat_puits()[2:]),
                 "ajout": [T(g), cg, T(pg)], "boite": [T(b), cb],
                 "conso_der": T(f"{fmt(self.modele.derniere_conso, 2)} L"),
                 "conso_moy": T(f"{fmt(d.get('conso'), 2)} L") if d.get("conso") else T("mesure en cours"),
                 "course": T(f"{fmt(dist)} tours · {genre}") if dist is not None else "--",
-                "fenetre": [T(ft), fc],
                 "sortie": [T(sg), T(sd_), sf, sc],
                 "trafic": self._web_trafic(T),          # 0.9.24 : la fenetre Pit Exit sur la tablette
-                "avert": T(self._avertissement()), "message": T(msg) if time.time() < fin else "",
-                "alerte_pit": bool(self.alerte_pit), "niveau": self.niveau,
+                "avert": T(self._avertissement()), "avert_coul": self._coul_avert(self._avertissement()),
+                "message": T(msg) if time.time() < fin and not self._manque() else "",
+                "alerte_pit": bool(self.alerte_pit), "flash_pit": self._flash_pit(), "niveau": self.niveau,
                 "incident": ({"num": self.src.numeros().get(al["idx"], "?"), "s": round(al["secondes"])} if al else None),
                 "depart": (self.SIGNAL_DEPART[self.sortie.resultat["etat"]][0]
                            if self.signal_depart and self.sortie and self.sortie.resultat.get("etat") in self.SIGNAL_DEPART else ""),
@@ -1587,6 +1596,8 @@ class Overlay:
             self.correction_l = 0
             self.fixe_l = None
             self.signal_depart = False
+            self._fen_ouverte = self._manque_suivi = self._arret_suffisait = False
+            self.alerte_pit = False
             if self.sortie:
                 self.sortie.arrets.clear()
 
@@ -1631,6 +1642,7 @@ class Overlay:
         # entree / sortie de la voie des puits
         if sur_pitroad and not self.sur_pitroad:
             self._diag(f"Entree voie des puits  carburant={fuel:.2f}")
+            self._rappels_plancher = 0
             self._envoyer("entrée des puits")
         if not sur_pitroad and self.sur_pitroad:
             self.tours_fictifs = 0
@@ -1645,7 +1657,11 @@ class Overlay:
             sv = self.sortie.service_fin(src.get("SessionTime"), fuel)
             if sv:
                 self._diag(f"Service au stand : {sv['service_s']} s, {sv['litres']} L, {sv['pneus']} pneu(s)")
+        if arret and not self.arret_actif:
+            self._arret_suffisait = self._seance_course() and self._fenetre()[0] is True
+            self._manque_suivi = False
         if self.arret_actif and not arret:
+            self._manque_suivi = self._arret_suffisait
             self.changements_etrangers = 0
             if self._seance_course() and self.correction_l:
                 self._diag(f"Correction manuelle remise a 0 apres l'arret (etait {self.correction_l:+d} L)")
@@ -1768,7 +1784,10 @@ class Overlay:
         self.calc["leader_info"] = details
         if self.src.get("SessionState") == 5:          # damier
             distance, genre = 0.0, "damier"
-        plan = plan_arret(fuel, conso, distance, self.marge, self.src.capacite())
+        conso_plan = self.modele.conso_plan()
+        plan = plan_arret(fuel, conso_plan, distance, self.marge, self.src.capacite())
+        if conso and fuel is not None:
+            plan["tours_carburant"] = fuel / conso        # l'affichage garde la moyenne
         if not self._seance_course() and fuel is not None:
             # version 0.9.11 : hors course, quantite choisie par le pilote avec - / + (gardee d'une
             # seance a l'autre ; 0 L par defaut, version 0.9.12). Le setup d'iRacing n'est jamais touche.
@@ -1786,9 +1805,16 @@ class Overlay:
             temps_course, exact = distance * temps, False
         else:
             temps_course, exact = None, False
-        self.calc.update(plan, fuel=fuel, conso=conso, distance=distance, genre=genre, pct=pct,
-                         temps_course=temps_course, temps_exact=exact)
-        self.niveau_calc = niveau_alerte(fuel, conso, pct, self.seuil, plan["suffisant"] or genre == "damier")
+        self.calc.update(plan, fuel=fuel, conso=conso, conso_plan=conso_plan, distance=distance, genre=genre, pct=pct,
+                         temps_course=temps_course, temps_exact=exact,
+                         temps_fuel=(plan["tours_carburant"] * temps
+                                     if plan.get("tours_carburant") is not None and temps else None))
+        # version 0.9.29 : hors course, sans moyenne encore, le dernier tour mesure sert a l'alerte
+        conso_alerte = conso or (self.modele.derniere_conso if genre == "essai" else None)
+        self.niveau_calc = niveau_alerte(fuel, conso_alerte, pct, self.seuil,
+                                         # version 0.9.28 : en essai, 0 L a ajouter ne veut pas dire « assez »
+                                         (plan["suffisant"] and genre != "essai") or genre == "damier")
+        self._suivre_fenetre()
 
     def _ligne(self, etat, heure, lc):
         fuel = etat[3]
@@ -2034,6 +2060,13 @@ class Overlay:
                 plan = dict(c, a_ajouter=c["a_base"], suffisant=c.get("suffisant_base"))
                 c.update(self._appliquer_correction(plan, c.get("fuel")))
         self._diag(f"Quantite gardee (changee hors overlay) : {litres} L")
+        if c.get("remonte"):
+            self._message(f"Minimum gardé : {c['a_ajouter']} L", 5)
+            # deja dans la voie des puits : il n'y aura plus de passage de ligne avant l'arret
+            if self.src.get("OnPitRoad") and self._rappels_plancher < 3:
+                self._rappels_plancher += 1
+                self._envoyer("plancher")
+            return True
         self._message(f"Votre quantité : {litres} L" if litres else "Votre quantité : 0 L (case décochée)", 3)
         return True
 
@@ -2041,7 +2074,11 @@ class Overlay:
         """Alertes visuelles seulement (aucun son, choix du pilote)."""
         self.niveau = getattr(self, "niveau_calc", 0)
         c = self.calc
-        if self.src.get("PitstopActive") or c.get("suffisant") or c.get("genre") == "damier":
+        if c.get("genre") == "essai":
+            # version 0.9.29 : essai, qualification et warmup, quelle que soit la quantite choisie (meme 0 L)
+            self.alerte_pit = bool(self.niveau == 3 and self.src.get("IsOnTrack")
+                                   and not self.src.get("OnPitRoad"))
+        elif self.src.get("PitstopActive") or c.get("suffisant") or c.get("genre") == "damier":
             self.alerte_pit = False      # arret au puits commence (ou plus besoin) : on eteint
         elif self.niveau == 3:
             self.alerte_pit = True       # une fois allume, il reste jusqu'a l'arret au puits
@@ -2101,7 +2138,7 @@ class Overlay:
         if c.get("tours_carburant") is None:
             return "--", self.GRIS
         coul = self.COULEURS[self.niveau]
-        if self.niveau >= 2 and self.clignote:
+        if self.niveau >= 2 and self.clignote and not self.alerte_pit:
             coul = "#ffffff"
         return fmt(c["tours_carburant"]), coul
 
@@ -2121,9 +2158,20 @@ class Overlay:
             return texte, self.TEXTE, "chrono de course"
         return "~" + texte, self.TEXTE, "estimé"
 
+    def _texte_temps_fuel(self):
+        """(texte, couleur) : temps avant le reservoir vide = tours restants x temps moyen au tour."""
+        t = self.calc.get("temps_fuel")
+        if t is None or self.calc.get("genre") == "damier":
+            return "--", self.GRIS
+        h, reste = divmod(int(max(t, 0)), 3600)
+        m, sec = divmod(reste, 60)
+        return "~" + (f"{h}:{m:02d}:{sec:02d}" if h else f"{m}:{sec:02d}"), self._texte_tours()[1]
+
     def _texte_ajout(self):
         """(grand texte, couleur, petit texte)"""
         g, coul, petit = self._texte_ajout_base()
+        if self.calc.get("remonte"):
+            return g, coul, "minimum pour finir" if self._fenetre()[0] is True else "minimum de sécurité"
         if self.auto and self.fixe_l is not None and self.calc.get("a_base") is not None and self._seance_course():
             petit = f"votre quantité · calcul {self.calc['a_base']} L"
             coul = self.JAUNE
@@ -2180,15 +2228,43 @@ class Overlay:
             return "AutoFuel iRacing actif : le désactiver"
         if self.changements_etrangers >= 2:
             return "Un autre outil modifie le carburant"
+        if self._manque():
+            return f"IL MANQUE {self._manque()} L POUR FINIR"
         if self.calc.get("type") and not self._seance_course():
-            return "Essai : votre quantité"
+            return self.ZERO_L if self._oubli_fuel() else "Essai : votre quantité"
         if self.calc.get("tour_de_plus") and self.calc.get("genre") == "temps":
             return "TOUR DE PLUS POSSIBLE"          # version 0.9.19, sans son
         return ""
 
+    ZERO_L = "0 L : AJOUTER DU FUEL"
+
+    def _oubli_fuel(self):
+        """Version 0.9.29 : hors course, le fuel baisse et aucune quantite n'est demandee au puits."""
+        if self.calc.get("genre") != "essai" or self.niveau < 1:
+            return False
+        if self.auto:
+            return not self.calc.get("a_ajouter")
+        return not self._case_cochee() or not self.src.get("PitSvFuel")
+
+    def _coul_avert(self, av):
+        return "#ff3b3b" if av.startswith("IL MANQUE") else self.GRIS if av.startswith("Essai") else "#ff8c1a"
+
+    def _flash_pit(self):
+        """Version 0.9.30 : vrai pendant 2 s, puis pause (15 s d'un flash a l'autre, config flash_pit_s)."""
+        if not (self.alerte_pit and self.connecte):
+            return False
+        maint = time.time()
+        try:
+            pas = max(float(self.cfg["reglages"].get("flash_pit_s", 15)), 3.0)
+        except (TypeError, ValueError):
+            pas = 15.0
+        if maint - self._t_flash >= pas or maint < self._t_flash:
+            self._t_flash = maint
+        return maint - self._t_flash < 2.0
+
     def _plein_ecran_pit(self):
         """Dernier tour sans assez de carburant : tout le carre devient rouge opaque avec PIT en blanc.
-        Cycle de 2 secondes : 1 s rouge PIT, 1 s affichage normal, jusqu'a l'arret au puits.
+        Version 0.9.30 : 2 s rouge PIT toutes les 15 s, jusqu'a l'arret au puits.
         Version 0.9.8 : incident devant -> jaune opaque clignotant (prioritaire, c'est la securite)."""
         al = self.incident.alerte if self.connecte else None
         if al:
@@ -2205,7 +2281,7 @@ class Overlay:
             self._dessiner_incident(al)
             return True
         # version 0.9.20 : le signal GO / RISQUE / ATTENTION est dans la fenetre Pit Exit
-        rouge = self.alerte_pit and self.connecte and int(time.time()) % 2 == 0
+        rouge = self._flash_pit()
         alpha = 1.0 if rouge else self.alpha
         if getattr(self, "_alpha_actuel", None) != alpha:
             self._alpha_actuel = alpha
@@ -2219,6 +2295,10 @@ class Overlay:
         c.create_rectangle(0, 0, self.W, self.H, fill="#e00000", outline="")
         c.create_text(self.W / 2, self.H / 2, text="PIT", fill="#ffffff",
                       font=(POLICE, -int(min(self.HR * 0.55, self.WR * 0.42)), "bold"))
+        if self._oubli_fuel():
+            bas = self.mode == "banderole"           # bande basse : le texte va a gauche de PIT
+            c.create_text(self.W * (0.2 if bas else 0.5), self.H * (0.5 if bas else 0.88), text=self.ZERO_L, fill="#ffffff",
+                          font=(POLICE, -int(min(self.HR * 0.12, self.WR * 0.065)), "bold"))
         return True
 
     def _dessiner_incident(self, al):
@@ -2262,6 +2342,61 @@ class Overlay:
         taille = int(min(self.HR * 0.55, self.WR * 0.42 * 3 / max(len(texte), 3)))
         c.create_text(self.W / 2, self.H / 2, text=texte, fill="#ffffff", font=(POLICE, -taille, "bold"))
 
+    def _manque(self):
+        """Version 0.9.28 : litres qui manquent pour finir (sans la marge) apres un arret qui devait suffire."""
+        c = self.calc
+        if not self._manque_suivi or not self._seance_course() or c.get("genre") == "damier":
+            return 0
+        if c.get("fuel") is None or not c.get("conso") or c.get("distance") is None:
+            return 0
+        return max(int(math.ceil(c["distance"] * c["conso"] - c["fuel"] - 0.05)), 0)
+
+    def _suivre_fenetre(self):
+        ouv = self._fenetre()[0] is True
+        if ouv and not self._fen_ouverte:
+            self._t_ouverte = time.time()
+            self._diag(f"PIT OPEN : un arret suffit pour finir (a mettre {self.calc.get('a_ajouter')} L)")
+        self._fen_ouverte = ouv
+
+    def _etat_puits(self):
+        """Version 0.9.28 : bandeau PIT OPEN. Retour (grand texte, petit texte, fond, couleur du texte)."""
+        c = self.calc
+        GRIS_F, VERT, ORANGE = "#232a33", "#1f9d55", "#ff8c1a"
+        if not self._seance_course() and self.alerte_pit:
+            return "PIT", "dernier tour de fuel", ORANGE, "#111111"      # version 0.9.30
+        if not self._seance_course() or c.get("genre") == "damier":
+            return "", "", GRIS_F, self.GRIS
+        if self.src.get("PitsOpen") is False:
+            return "PIT CLOSED", "puits fermés par la course", "#7a1f1f", "#ffffff"
+        if c.get("suffisant"):
+            return "", "aucun arrêt nécessaire", GRIS_F, "#c4ccd4"
+        ouv, avant = self._fenetre()
+        if ouv is True:
+            blanc = time.time() - self._t_ouverte < 6 and self.clignote      # 6 s de clignotement a l'ouverture
+            return ("PIT OPEN", f"{c.get('a_ajouter')} L pour finir",
+                    "#ffffff" if blanc else VERT, VERT if blanc else "#ffffff")
+        if ouv is False:
+            if self.niveau >= 2:
+                return "PIT", "un autre arrêt sera nécessaire", ORANGE, "#111111"
+            n = max(int(math.ceil(avant - 1e-6)), 1)        # nombre d'entrees des puits a laisser passer
+            return "TROP TÔT", ("PIT OPEN au prochain tour" if n == 1 else f"PIT OPEN dans {n} tours"), GRIS_F, self.TEXTE
+        return "", "mesure en cours", GRIS_F, self.GRIS
+
+    def _bandeau_puits(self, x1, y1, x2, y2, tg, tp):
+        """Le bandeau, sur toute la largeur : lisible au premier coup d'oeil."""
+        c, s = self.canvas, self.echelle
+        grand, petit, fond, coul = self._etat_puits()
+        if not (grand or petit):
+            return
+        c.create_rectangle(x1 * s, y1 * s, x2 * s, y2 * s, fill=fond, outline="")
+        f = lambda t: (POLICE, int(t * s), "bold")
+        ym = (y1 + y2) / 2 * s
+        if grand:
+            c.create_text((x1 + 8) * s, ym, anchor="w", text=grand, fill=coul, font=f(tg))
+            c.create_text((x2 - 8) * s, ym, anchor="e", text=petit, fill=coul, font=f(tp))
+        else:
+            c.create_text((x1 + x2) / 2 * s, ym, text=petit, fill=coul, font=f(tp))
+
     def _fenetre(self):
         """Fenetre d'arret : un seul arret fait maintenant suffit-il pour finir ?
         Retour (True, 0) ouverte ; (False, tours avant l'ouverture) ; (None, None) inconnu ou pas d'arret.
@@ -2269,7 +2404,7 @@ class Overlay:
         c = self.calc
         if c.get("suffisant") or c.get("genre") == "damier":
             return None, None
-        besoin, conso = c.get("besoin"), c.get("conso")
+        besoin, conso = c.get("besoin"), c.get("conso_plan") or c.get("conso")
         if besoin is None or not conso:
             return None, None
         cap = self.src.capacite()
@@ -2278,7 +2413,10 @@ class Overlay:
         E = self.sortie.m.get("entree") if self.sortie else None
         d_entree = ((E - (c.get("pct") or 0.0)) % 1.0) if E is not None else 0.0
         a_l_arret = besoin - d_entree * conso
-        if a_l_arret <= cap:
+        # version 0.9.28 : une fois ouverte, elle ne se referme pas pour quelques decilitres
+        # (au plus la moitie de la marge, donc il reste toujours assez pour finir)
+        jeu = min(0.5, self.marge * 0.5) * conso if self._fen_ouverte else 0.0
+        if a_l_arret <= cap + jeu:
             return True, 0.0
         return False, (a_l_arret - cap) / conso
 
@@ -2323,7 +2461,7 @@ class Overlay:
             return
         # cadre rouge clignotant quand le carburant est bas
         if self.niveau >= 2:
-            if self.clignote:
+            if self.clignote or self.alerte_pit:       # version 0.9.30 : fixe au dernier tour
                 c.create_rectangle(1, 1, self.W - 2, self.H - 2, outline="#ff3b3b", width=max(2, int(4 * s)))
         # version 0.9.20 : le contour vert / orange (bon moment pour passer au puits ?) est dans Pit Exit
         self._entete(compact)
@@ -2362,7 +2500,7 @@ class Overlay:
             coul = self.CYAN                              # pas encore de mesure
         else:
             coul = self.COULEURS[self.niveau]
-            if self.niveau >= 2 and self.clignote:
+            if self.niveau >= 2 and self.clignote and not self.alerte_pit:
                 coul = "#ffffff"
         if frac > 0:
             c.create_rectangle(x1 + 1, y1 + 1, x1 + max(larg * frac, 2), y2, fill=coul, outline="")
@@ -2382,8 +2520,7 @@ class Overlay:
 
     def _bandeau_rentrer(self, y1, y2):
         c, s = self.canvas, self.echelle
-        fond = "#ff3b3b" if self.clignote else "#ffffff"
-        coul = "#ffffff" if self.clignote else "#ff3b3b"
+        fond, coul = "#e00000", "#ffffff"          # version 0.9.30 : fixe entre deux flashs
         c.create_rectangle(8 * s, y1 * s, self.W - 8 * s, y2 * s, fill=fond, outline="")
         c.create_text(self.W / 2, (y1 + y2) / 2 * s, text="PIT-PIT-PIT-PIT-PIT", fill=coul,
                       font=(POLICE, int(13 * s), "bold"))
@@ -2399,13 +2536,14 @@ class Overlay:
         c.create_text(138 * s, 44 * s, anchor="w", text="TOURS RESTANTS", fill=self.GRIS, font=f(9))
         t, coul = self._texte_tours()
         c.create_text(138 * s, 72 * s, anchor="w", text=t, fill=coul, font=f(22))
-        if d.get("suffisant") and d.get("genre") != "damier":
+        if d.get("suffisant") and d.get("genre") not in ("damier", "essai"):
             c.create_text(138 * s, 94 * s, anchor="w", text="jusqu'à l'arrivée", fill="#2ecc71", font=f(8, False))
         c.create_text(256 * s, 44 * s, anchor="w", text="TEMPS RESTANT", fill=self.GRIS, font=f(9))
         t, coul, petit = self._texte_temps()
-        c.create_text(256 * s, 72 * s, anchor="w", text=t, fill=coul, font=f(18 if len(t) > 6 else 22))
-        if petit:
-            c.create_text(256 * s, 94 * s, anchor="w", text=petit, fill=self.GRIS, font=f(8, False))
+        tf, coulf = self._texte_temps_fuel()
+        for y, nom, v, cl in ((65, "COURSE", t, coul), (89, "FUEL", tf, coulf)):
+            c.create_text(256 * s, y * s, anchor="w", text=nom, fill=self.GRIS, font=f(8))
+            c.create_text((W - 14) * s, y * s, anchor="e", text=v, fill=cl, font=f(13 if len(v) > 6 else 16))
         self._barre_niveau(14, 106, W - 14, 118)
         marque = c.create_line(0, 0, 0, 0)
         self._nb_boutons = len(self.boutons)
@@ -2437,11 +2575,11 @@ class Overlay:
         else:
             msg, fin = self.message
             av = self._avertissement()
-            if time.time() < fin:
+            if time.time() < fin and not self._manque():      # le manque de carburant passe avant tout
                 c.create_text(14 * s, 252 * s, anchor="w", text=msg, fill=self.CYAN, font=f(9))
             elif av:
                 c.create_text(14 * s, 252 * s, anchor="w", text=av,
-                              fill="#ff8c1a" if not av.startswith("Essai") else self.GRIS, font=f(9))
+                              fill=self._coul_avert(av), font=f(9))
         c.create_line(10 * s, 268 * s, self.W - 10 * s, 268 * s, fill=self.TRAIT)
         # ligne 4 : reglages et AUTO
         y1, y2 = 278, 302
@@ -2456,19 +2594,9 @@ class Overlay:
         self._bouton(W - 92, y1, W - 12, y2, "AUTO" if self.auto else "MANUEL", self._basculer_auto,
                      fond="#1f7a46" if self.auto else self.JAUNE,
                      coul="#ffffff" if self.auto else "#111111", taille=10)
-        # ligne 5 : fenetre d'arret (version 0.9.20 : la sortie des puits est dans la fenetre Pit Exit)
+        # ligne 5 : bandeau PIT OPEN (version 0.9.28)
         c.create_line(10 * s, 310 * s, self.W - 10 * s, 310 * s, fill=self.TRAIT)
-        ouv, avant = self._fenetre()
-        c.create_text(14 * s, 328 * s, anchor="w", text="Fenêtre d'arrêt", fill=self.GRIS, font=f(9))
-        if ouv is True:
-            ft, fc = "ouverte · un arrêt suffit pour finir", "#2ecc71"
-        elif ouv is False:
-            ft, fc = f"dans {fmt(avant)} tour{'s' if avant >= 2 else ''} · trop tôt pour un seul arrêt", self.TEXTE
-        elif d.get("suffisant"):
-            ft, fc = "aucun arrêt nécessaire", self.GRIS
-        else:
-            ft, fc = "--", self.GRIS
-        c.create_text((W - 14) * s, 328 * s, anchor="e", text=ft, fill=fc, font=f(9))
+        self._bandeau_puits(10, 314, W - 10, 340, 14, 11)
         c.create_text(14 * s, 348 * s, anchor="w",
                       text=f"Marge en tours · alerte en tours · {self.voiture} · {self.piste}"[:62],
                       fill="#5c6670", font=f(8, False))
@@ -2531,20 +2659,20 @@ class Overlay:
         c.create_text(150 * s, 74 * s, anchor="w", text=tx, fill=coul, font=f(24))
         c.create_text(290 * s, 44 * s, anchor="w", text="TEMPS RESTANT", fill=self.GRIS, font=f(9))
         tx, coul, petit = self._texte_temps()
-        c.create_text(290 * s, 74 * s, anchor="w", text=tx, fill=coul, font=f(20 if len(tx) > 6 else 24))
-        if petit:
-            c.create_text(290 * s, 96 * s, anchor="w", text=petit, fill=self.GRIS, font=f(8, False))
+        tf, coulf = self._texte_temps_fuel()
+        for y, nom, v, cl in ((64, "COURSE", tx, coul), (88, "FUEL", tf, coulf)):
+            c.create_text(290 * s, y * s, anchor="w", text=nom, fill=self.GRIS, font=f(8))
+            c.create_text(408 * s, y * s, anchor="e", text=v, fill=cl, font=f(14 if len(v) > 6 else 17))
         self._barre_niveau(14, 104, 416, 114)
         sep(430)
         # 2) a ajouter et boite noire
         c.create_text(444 * s, 44 * s, anchor="w", text="À AJOUTER", fill=self.GRIS, font=f(9))
         self._boutons_correction(530, 34, 54)
         grand, coul, petit = self._texte_ajout()
-        gros = 24 if grand.endswith(" L") and not grand.startswith("Plein") else 14
+        gros = 24 if grand.endswith(" L") and not grand.startswith("Plein") else 12
         c.create_text(606 * s, 70 * s, anchor="e", text=grand, fill=coul, font=f(gros))
         if self.alerte_pit:
-            fond = "#ff3b3b" if self.clignote else "#ffffff"
-            cl = "#ffffff" if self.clignote else "#ff3b3b"
+            fond, cl = "#e00000", "#ffffff"
             c.create_rectangle(440 * s, 88 * s, 612 * s, 114 * s, fill=fond, outline="")
             c.create_text(526 * s, 101 * s, text="PIT-PIT-PIT-PIT-PIT", fill=cl, font=f(11))
         else:
@@ -2554,12 +2682,12 @@ class Overlay:
             c.create_text(444 * s, 94 * s, anchor="w", text=tx[:30], fill=coul, font=f(8))
             av = self._avertissement()
             msg, fin = self.message
-            if time.time() < fin:
+            if time.time() < fin and not self._manque():
                 av = msg
             if av:
                 av = av.replace(" (simulé)", "")          # version 0.9.20 : texte entier dans la case
                 c.create_text(444 * s, 110 * s, anchor="w", text=av[:30],
-                              fill="#ff8c1a" if not av.startswith("Essai") else self.GRIS, font=f(8))
+                              fill=self._coul_avert(av), font=f(8))
         sep(620)
         # 3) reglages et AUTO
         for k, (nom, val, moins, plus, saisir) in enumerate((
@@ -2576,20 +2704,14 @@ class Overlay:
                      fond="#1f7a46" if self.auto else self.JAUNE,
                      coul="#ffffff" if self.auto else "#111111", taille=10)
         sep(768)
-        # 4) fenetre d'arret (version 0.9.20 : sortie des puits et competiteurs dans la fenetre Pit Exit)
-        ouv, avant = self._fenetre()
-        if ouv is True:
-            gt, pt, fc = "ouverte", "un arrêt suffit pour finir", "#2ecc71"
-        elif ouv is False:
-            gt, pt, fc = f"dans {fmt(avant)} tour{'s' if avant >= 2 else ''}", "trop tôt pour un seul arrêt", self.TEXTE
-        elif d.get("suffisant"):
-            gt, pt, fc = "aucun arrêt", "carburant suffisant", self.GRIS
-        else:
-            gt, pt, fc = "--", "", self.GRIS
-        c.create_text(782 * s, 44 * s, anchor="w", text="FENÊTRE D'ARRÊT", fill=self.GRIS, font=f(9))
-        c.create_text(782 * s, 74 * s, anchor="w", text=gt, fill=fc, font=f(18))
-        if pt:
-            c.create_text(782 * s, 100 * s, anchor="w", text=pt, fill=self.GRIS, font=f(9, False))
+        # 4) bandeau PIT OPEN (version 0.9.28)
+        grand, petit, fond, coul = self._etat_puits()
+        if grand or petit:
+            c.create_rectangle(778 * s, 38 * s, 1040 * s, 114 * s, fill=fond, outline="")
+            if grand:
+                c.create_text(909 * s, 63 * s, text=grand, fill=coul,
+                              font=f(19 if len(traduire(grand, self.langue)) > 10 else 24))
+            c.create_text(909 * s, (96 if grand else 76) * s, text=petit, fill=coul, font=f(11))
 
     def _dessiner_compact(self):
         c, s = self.canvas, self.echelle
@@ -2603,7 +2725,10 @@ class Overlay:
         c.create_text(96 * s, 60 * s, anchor="w", text=t, fill=coul, font=f(16))
         c.create_text(158 * s, 38 * s, anchor="w", text="TEMPS", fill=self.GRIS, font=f(8))
         t, coul, _ = self._texte_temps()
-        c.create_text(158 * s, 60 * s, anchor="w", text=t, fill=coul, font=f(13 if len(t) > 6 else 16))
+        tf, coulf = self._texte_temps_fuel()
+        for y, nom, v, cl in ((51, "COURSE", t, coul), (64, "FUEL", tf, coulf)):
+            c.create_text(158 * s, y * s, anchor="w", text=nom, fill=self.GRIS, font=f(6))
+            c.create_text((W - 8) * s, y * s, anchor="e", text=v, fill=cl, font=f(8 if len(v) > 6 else 10))
         self._barre_niveau(12, 76, W - 12, 86)
         marque = c.create_line(0, 0, 0, 0)
         self._nb_boutons = len(self.boutons)
@@ -2625,11 +2750,12 @@ class Overlay:
                      coul="#ffffff" if self.auto else "#111111", taille=10)
         av = self._avertissement()
         msg, fin = self.message
-        if time.time() < fin:
+        if time.time() < fin and not self._manque():
             av = msg
         if av:
             av = av.replace(" (simulé)", "")          # version 0.9.20 : texte entier
-            c.create_text(12 * s, 190 * s, anchor="w", text=av[:24], fill="#ff8c1a", font=f(7))
+            c.create_text(12 * s, 190 * s, anchor="w", text=av[:26], fill=self._coul_avert(av), font=f(7))
+        self._bandeau_puits(6, 208, W - 6, 232, 10, 8)
         self._decaler(marque, 14)
 
 
