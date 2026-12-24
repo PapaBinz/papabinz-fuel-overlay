@@ -14,7 +14,7 @@ Donnees lues :
   YawNorth                direction de votre voiture par rapport au nord
   Speed                   votre vitesse
   CarIdxLapDistPct, CarIdxTrackSurface, CarIdxOnPitRoad, PlayerCarIdx, CarLeftRight
-                          position des voitures sur le tour (aspiration)
+                          position des voitures sur le tour (aspiration ; 0.3.9 : voiture a cote)
   TrackTempCrew, Precipitation
                           temperature de la piste et pluie qui tombe maintenant (0.3.4, coins du haut)
                           iRacing ne donne aucune prevision ni "risque de pluie" dans le SDK.
@@ -47,8 +47,10 @@ from lancement_auto import (Visibilite, verrou_instance, avertir_deja_ouvert, so
                             demander_premier_plan, ecouter_premier_plan)
 from maj import VerifMaj
 from premier_plan import garder_devant, menu_ouvert
+from voiture_cote import VoitureCote
+from infos_session import InfosSession
 
-VERSION = "0.3.8"
+VERSION = "0.3.10"
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 F_CONFIG = os.path.join(DOSSIER, "config.json")
 F_DEFAUT = os.path.join(DOSSIER, "config_defaut.json")
@@ -96,94 +98,85 @@ def charger_config():
 class SourceIRacing:
     """Lit le SDK officiel d'iRacing via pyirsdk (memoire partagee publique)."""
 
+    COUPURE_S = 2.0              # 0.3.10 : coupure plus courte que cela = on garde les dernieres valeurs
+
     def __init__(self):
         import irsdk  # pip install pyirsdk
         self.ir = irsdk.IRSDK()
         self.ok = False
         self._dernier_essai = 0.0
+        self._vu = 0.0
+        self._noms = None
+        self.coupures = 0
+        self._essai = None                 # connexion en cours, dans un fil separe
+        self.session = InfosSession()
+        self.session.demarrer()
+
+    def _connecter(self):
+        try:
+            if self.ir.startup():
+                self._noms = set(self.ir.var_headers_names)
+                self._vu = time.time()
+                self.ok = True
+        except Exception:
+            pass
 
     def actualiser(self):
-        if self.ok and not (self.ir.is_initialized and self.ir.is_connected):
-            self.ir.shutdown()
-            self.ok = False
-        if not self.ok:
-            if time.time() - self._dernier_essai < 1.0:
+        maint = time.time()
+        if self._essai is not None:
+            if self._essai.is_alive():
                 return False
-            self._dernier_essai = time.time()
-            self.ok = bool(self.ir.startup())
+            self._essai = None
         if self.ok:
-            self.ir.freeze_var_buffer_latest()
+            if self.ir.is_initialized and self.ir.is_connected:
+                self._vu = maint
+                self.ir.freeze_var_buffer_latest()
+            elif maint - self._vu > self.COUPURE_S:
+                self.coupures += 1
+                self.ir.shutdown()
+                self.ok = False
+        elif maint - self._dernier_essai >= 1.0:
+            self._dernier_essai = maint
+            self._essai = threading.Thread(target=self._connecter, daemon=True)
+            self._essai.start()
+        self.session.connexion(self.ok)
         return self.ok
 
     def get(self, nom):
+        # une donnee absente de cette voiture serait cherchee dans tout le texte de session, a chaque image
+        if self._noms is None or nom not in self._noms:
+            return None
         try:
             return self.ir[nom]
         except Exception:
             return None
 
     def voiture_piste(self):
-        try:
-            di = self.ir["DriverInfo"]
-            idx = di["DriverCarIdx"]
-            voiture = next(d for d in di["Drivers"] if d["CarIdx"] == idx)["CarScreenName"]
-            wi = self.ir["WeekendInfo"]
-            piste = f'{wi["TrackDisplayName"]} - {wi.get("TrackConfigName") or ""}'.strip(" -")
-            return voiture, piste
-        except Exception:
-            return "", ""
+        return self.session.voiture, self.session.piste
 
     def numeros(self):
-        """{CarIdx: numero} et voitures de securite, relus toutes les 10 s."""
-        if time.time() - getattr(self, "_t_num", 0) > 10:
-            self._t_num = time.time()
-            self._num, self._pace, self._info = {}, set(), {}
-            try:
-                for d in self.ir["DriverInfo"]["Drivers"]:
-                    self._num[d["CarIdx"]] = str(d.get("CarNumber", d["CarIdx"]))
-                    self._info[d["CarIdx"]] = " ".join(str(d.get(c) or "") for c in
-                                                       ("CarScreenName", "CarPath", "CarClassShortName"))
-                    if d.get("CarIsPaceCar") or d.get("IsSpectator"):
-                        self._pace.add(d["CarIdx"])
-            except Exception:
-                pass
-        return self._num
+        """{CarIdx: numero}."""
+        return self.session.numeros
 
     def infos(self):
         """{CarIdx: "nom chemin classe"} pour choisir la silhouette (DriverInfo, SDK officiel)."""
-        self.numeros()
-        return getattr(self, "_info", {})
+        return self.session.info
 
     def pace_cars(self):
-        self.numeros()
-        return getattr(self, "_pace", set())
+        return self.session.pace
 
     def longueur_piste_km(self):
-        if time.time() - getattr(self, "_t_lg", 0) > 10:
-            self._t_lg = time.time()
-            self._lg = None
-            try:
-                txt = str(self.ir["WeekendInfo"]["TrackLength"]).strip().lower()
-                val = float(txt.split()[0].replace(",", "."))
-                if "mi" in txt:
-                    val *= 1.609344
-                self._lg = val if 0.3 < val < 30 else None
-            except Exception:
-                pass
-        return self._lg
+        return self.session.longueur_km
 
     def vent_session(self):
-        """Texte du vent dans les infos de session (pour verifier la convention) ."""
-        try:
-            wi = self.ir["WeekendInfo"]
-            return f'{wi.get("TrackWindDir", "?")} / {wi.get("WeekendOptions", {}).get("WindDirection", "?")}'
-        except Exception:
-            return "?"
+        """Texte du vent dans les infos de session (pour verifier la convention)."""
+        return self.session.vent
 
 
 class SourceDemo:
     """Simulation d'une piste en rectangle de 3,8 km (4 virages a droite) : la voiture tourne,
     donc le vent passe de face, de cote, puis de dos. Une voiture devant se rapproche,
-    vous aspire, roule a cote de vous, puis s'eloigne (cycle de 50 s)."""
+    vous aspire, roule a cote de vous (gauche, droite, des deux cotes), puis s'eloigne (cycle de 65 s)."""
     TRACE = [(1000, 0), (150, 90), (600, 0), (150, 90), (1000, 0), (150, 90), (600, 0), (150, 90)]
     LONGUEUR = sum(l for l, _ in TRACE)
 
@@ -229,17 +222,26 @@ class SourceDemo:
         dt = min(maint - self.t_prec, 0.2)
         self.t_prec = maint
         t = maint - self.t0
-        c = t % 50.0
+        c = t % 65.0
+        lr, autre = 1, None                 # signal du spotter ; ecart d'une 2e voiture (m)
         if c < 12:
             ecart = 90 - 50 * c / 12
         elif c < 25:
             ecart = 40 - 31 * (c - 12) / 13
         elif c < 35:
             ecart = 9.0
-        elif c < 40:
-            ecart = 0.5
+        elif c < 37:
+            ecart = 9.0 - 5.0 * (c - 35) / 2
+        elif c < 43:
+            ecart, lr = 4.0 - 7.0 * (c - 37) / 6, 2                  # vous la depassez : elle est a gauche
+        elif c < 45:
+            ecart = -4.5
+        elif c < 51:
+            ecart, lr = -3.5 + 4.0 * (c - 45) / 6, 3                 # elle revient a droite
+        elif c < 55:
+            ecart, autre, lr = 0.5, -2.0 + (c - 51) / 2, 4           # une 2e voiture arrive a gauche
         else:
-            ecart = 0.5 + 89.5 * (c - 40) / 10
+            ecart = 5.0 + 85.0 * (c - 55) / 10
         cap, virage = self._segment(self.dist)
         cible = 38.0 if virage else 72.0
         if not virage and c < 35:
@@ -250,9 +252,10 @@ class SourceDemo:
         self.vals = {
             "WindDir": math.radians(30.0), "WindVel": 6.0 + 0.8 * math.sin(t / 7.0),
             "YawNorth": math.radians(cap), "Speed": self.v, "IsOnTrack": True,
-            "PlayerCarIdx": 0, "CarIdxLapDistPct": [mon_pct, (mon_pct + ecart / self.LONGUEUR) % 1.0],
-            "CarIdxTrackSurface": [3, 3], "CarIdxOnPitRoad": [False, False],
-            "CarLeftRight": 3 if 35 <= c < 40 else 1,
+            "PlayerCarIdx": 0, "CarIdxLapDistPct": [mon_pct, (mon_pct + ecart / self.LONGUEUR) % 1.0,
+                                 -1.0 if autre is None else (mon_pct + autre / self.LONGUEUR) % 1.0],
+            "CarIdxTrackSurface": [3, 3, -1 if autre is None else 3], "CarIdxOnPitRoad": [False] * 3,
+            "CarLeftRight": lr,
             "TrackTempCrew": 31.0 + 1.5 * math.sin(t / 30.0),
             "Precipitation": max(0.0, math.sin((t - 20.0) / 12.0)) * 0.35 if t > 20 else 0.0,
             "SolarAltitude": 0.6,
@@ -268,9 +271,10 @@ class SourceDemo:
         return "McLaren 720S GT3 EVO", "Demo"
 
     def numeros(self):
-        return {0: "7", 1: "12"}
+        return {0: "7", 1: "12", 2: "24"}
 
-    INFOS = {0: "McLaren 720S GT3 EVO mclaren720sgt3 GT3", 1: "Porsche 911 GT3 R (992) porsche992rgt3 GT3"}
+    INFOS = {0: "McLaren 720S GT3 EVO mclaren720sgt3 GT3", 1: "Porsche 911 GT3 R (992) porsche992rgt3 GT3",
+             2: "BMW M4 GT3 bmwm4gt3 GT3"}
 
     def infos(self):
         return self.INFOS
@@ -321,10 +325,16 @@ class Overlay:
         self.asp = Aspiration(self.cfg["aspiration"])
         if demo:
             self.asp.ref = self.src.reference_air_libre(200)
+        self.cote = VoitureCote()    # 0.3.9 : voiture a cote de vous
+        self._cote_y = {}            # decalage dessine (lisse) par cote
         self.connecte = False
         self.voiture = self.piste = ""
         self._t_vp = 0.0
         self._t_diag = 0.0
+        self._t_vent = 0.0
+        self._t_boucle = None        # 0.3.10 : plus long arret de l'affichage (diagnostic.txt)
+        self._arret_max = 0.0
+        self._erreurs = 0
         self.vent = None           # (angle relatif lisse en degres, vitesse km/h)
         self._vx = self._vy = None
         self.indic = None            # 0.3.7 : "head" / "tail" / "left" / "right", fige en virage
@@ -396,6 +406,7 @@ class Overlay:
         self.canvas.bind("<Button-5>", lambda e: self._zoom(-0.1))
         self.var_verrou = tk.BooleanVar(self.root, value=bool(a.get("verrou", True)))
         self.var_maj = tk.BooleanVar(self.root, value=bool(self.maj.r.get("actif", True)))
+        self.var_cote = tk.BooleanVar(value=self.cfg["affichage"].get("voiture_cote", True))
         self.var_asp = tk.BooleanVar(self.root, value=bool(self.cfg["aspiration"].get("actif", True)))
         self.var_face = tk.BooleanVar(self.root, value=bool(self.cfg["vent"].get("inverser_face_arriere")))
         self.var_lr = tk.BooleanVar(self.root, value=bool(self.cfg["vent"].get("inverser_gauche_droite")))
@@ -439,6 +450,8 @@ class Overlay:
         self.menu.add_checkbutton(label=t("Discreet air lines"), variable=self.var_discret,
                                   command=self._basculer_discret)
         self.menu.add_separator()
+        self.menu.add_checkbutton(label=t("Car alongside (red car)"), variable=self.var_cote,
+                                  command=self._basculer_cote)
         self.menu.add_checkbutton(label=t("Slipstream: on / off"), variable=self.var_asp,
                                   command=self._basculer_asp)
         self.menu.add_checkbutton(label=t("Slipstream colours: yellow > orange > red"), variable=self.var_chaleur,
@@ -609,6 +622,13 @@ class Overlay:
         else:
             self._message(self.t("Car shape: {n}", n=self._nom_silhouette(cle)), 4)
 
+    def _basculer_cote(self):
+        a = self.cfg["affichage"]
+        a["voiture_cote"] = not a.get("voiture_cote", True)
+        self.var_cote.set(a["voiture_cote"])
+        sauver_json(F_CONFIG, self.cfg)
+        self._message(self.t("Car alongside on" if a["voiture_cote"] else "Car alongside off"), 3)
+
     def _basculer_asp(self):
         r = self.cfg["aspiration"]
         r["actif"] = not r.get("actif", True)
@@ -720,32 +740,46 @@ class Overlay:
         self.root.mainloop()
 
     def _boucle(self):
+        """0.3.10 : la prochaine image est toujours programmee, meme apres une erreur."""
+        delai = 33
+        t = time.perf_counter()
+        if self._t_boucle is not None:
+            self._arret_max = max(self._arret_max, t - self._t_boucle)
         try:
-            self._etape()
+            try:
+                self._etape()
+            except Exception as e:
+                self._noter_erreur("ERROR", e)
+            self.visib.mettre_a_jour(self.connecte)
+            if self.visib.cache:
+                delai = 500
+                self._t_boucle = None
+            else:
+                self._dessiner()
+                self._t_boucle = t
         except Exception as e:
-            self._diag(f"ERROR {e!r}")
-            print("Erreur :", e)
-        self.visib.mettre_a_jour(self.connecte)
-        if self.visib.cache:
-            self.root.after(500, self._boucle)
-            return
-        try:
-            self._dessiner()
-        except Exception as e:
-            self._diag(f"ERROR drawing {e!r}")
-            print("Erreur dessin :", e)
-        self.root.after(33, self._boucle)
+            self._noter_erreur("ERROR drawing", e)
+        finally:
+            self.root.after(delai, self._boucle)
+
+    def _noter_erreur(self, genre, e):
+        """Une erreur repetee est notee 1 fois sur 300 (environ 10 s), pour ne pas ralentir."""
+        self._erreurs += 1
+        if self._erreurs % 300 == 1:
+            self._diag(f"{genre} {e!r} (total {self._erreurs})")
+            print("Erreur :", repr(e))
 
     def _etape(self):
         self.connecte = bool(self.src.actualiser())
         if not self.connecte:
             self.vent = None
+            self.cote.reinitialiser()
             return
         maint = time.time()
-        if maint - self._t_vp > 10:
+        if maint - self._t_vp > 1:
             self._t_vp = maint
             vp = self.src.voiture_piste()
-            if vp != (self.voiture, self.piste):
+            if all(vp) and vp != (self.voiture, self.piste):
                 self.voiture, self.piste = vp
                 if not self.demo:
                     self.asp.reinitialiser()
@@ -754,8 +788,10 @@ class Overlay:
                                          n=self._nom_silhouette(self._silhouette_joueur())), 4)
         wd, wv, yaw = self.src.get("WindDir"), self.src.get("WindVel"), self.src.get("YawNorth")
         if wd is None or wv is None or yaw is None:
-            self.vent = None
+            if maint - self._t_vent > 2.0:      # 0.3.10 : une seule lecture ratee n'efface plus l'ecran
+                self.vent = None
             return
+        self._t_vent = maint
         rel = math.degrees(wd - yaw)
         if self.cfg["vent"].get("inverser_face_arriere"):
             rel += 180.0
@@ -775,6 +811,19 @@ class Overlay:
             self.asp.mesurer(self.src, self.src.longueur_piste_km(), self.src.pace_cars())
         else:
             self.asp.etat = None
+        if self.cfg["affichage"].get("voiture_cote", True):
+            avant = {k: v["n"] for k, v in self.cote.etat.items()}
+            self.cote.mesurer(self.src, self.src.longueur_piste_km(), self.src.pace_cars(), maint)
+            apres = {k: v["n"] for k, v in self.cote.etat.items()}
+            if apres != avant and not self.demo:
+                self._diag("alongside " + (", ".join(
+                    f"{'left' if k == 'g' else 'right'} x{v['n']} car {v['idx']} {v['m']:+.1f} m"
+                    for k, v in self.cote.etat.items()) or "none") + f" | CarLeftRight {self.src.get('CarLeftRight')}")
+            if self.cote.etat and self.asp.etat is not None:      # a cote = pas d'aspiration
+                self.asp.etat["cote_a_cote"] = True
+                self.asp.etat["niveau"] = 0
+        elif self.cote.etat:
+            self.cote.reinitialiser()
         if maint - self._t_diag > 30:
             self._t_diag = maint
             self._diag(f"wind WindDir {math.degrees(wd) % 360:.0f} deg ({self._cardinal(math.degrees(wd))}) "
@@ -783,6 +832,14 @@ class Overlay:
                        f"speed {(self.src.get('Speed') or 0) * 3.6:.0f} km/h | "
                        f"drawing {getattr(self, '_t_dessin', 0):.1f} ms ({'smooth' if self.canvas.lisse else 'basic'}) "
                        f"| Windows scale {self.dpi * 100:.0f} %")
+            if not self.demo:
+                ea = self.asp.etat or {}
+                self._diag(f"health | longest display stop {self._arret_max * 1000:.0f} ms | errors {self._erreurs} | "
+                           f"session reads missed {self.src.session.rates} | disconnections {self.src.coupures} | "
+                           f"track {self.src.longueur_piste_km()} km | cars {len(self.src.numeros())} | "
+                           f"slipstream level {ea.get('niveau')} gap {ea.get('ecart_s')} s slow {ea.get('lent')} "
+                           f"alongside {ea.get('cote_a_cote')}")
+                self._arret_max = 0.0
             # valeurs brutes de la meteo, telles que le SDK les donne (pour verifier l'echelle de la pluie)
             def brut(nom):
                 v = self.src.get(nom)
@@ -886,11 +943,11 @@ class Overlay:
         return self._images[cle]
 
     def _dessiner_indicateur(self, kmh, calme):
-        """A droite de la voiture : dessin meteo (vent >= 8 km/h, ou pluie a toute vitesse de vent), mot, km/h."""
+        """En haut a droite, sous la pluie : dessin meteo (vent >= 8 km/h, ou pluie a toute vitesse de vent), mot, km/h."""
         if self.indic is None:
             return
         c, s = self.canvas, self.echelle
-        cx = 228
+        cx = 226                  # 0.3.9 : sous "Pluie", pour laisser la place a la voiture de droite
         kmh_aff = round(kmh)      # les seuils suivent le chiffre affiche (7,6 km/h affiche 8 = 8 km/h)
         if calme:
             mot, coul = self.t("CALM"), self.GRIS
@@ -904,13 +961,13 @@ class Overlay:
         elif nom == "nuageux" and kmh_aff < self.INDIC_VENT_CALME:
             nom = "calme_gris"
         if nom:
-            h = 76 * s
+            h = 60 * s
             im = self._image(nom, h)
             if im is not None:
-                c.coller_image(cx * s - im.width / 2, 237 * s - im.height, im, (nom, im.size))
-        c.create_text(cx * s, 247 * s, text=mot, font=(POLICE, int(12 * s), "bold"), fill="#05070a")
-        c.create_text(cx * s, 246 * s, text=mot, font=(POLICE, int(12 * s), "bold"), fill=coul)
-        c.create_text(cx * s, 265 * s, text=f"{kmh:.0f} km/h", font=(POLICE, int(9 * s), "bold"), fill=self.TEXTE)
+                c.coller_image(cx * s - im.width / 2, 114 * s - im.height, im, (nom, im.size))
+        c.create_text(cx * s, 124 * s, text=mot, font=(POLICE, int(12 * s), "bold"), fill="#05070a")
+        c.create_text(cx * s, 123 * s, text=mot, font=(POLICE, int(12 * s), "bold"), fill=coul)
+        c.create_text(cx * s, 139 * s, text=f"{kmh:.0f} km/h", font=(POLICE, int(9 * s), "bold"), fill=self.TEXTE)
 
     def _cardinal(self, deg):
         return POINTS_CARDINAUX[self.langue][int(((deg % 360) + 22.5) // 45) % 8]
@@ -992,6 +1049,7 @@ class Overlay:
                                     silhouette=self._silhouette(e["idx"]))
         dessin_voiture.dessiner(c, tr, self.K * s, numero=self.src.numeros().get(self.src.get("PlayerCarIdx"), "7"),
                                 silhouette=self._silhouette_joueur())
+        self._voitures_cote()
         if lignes and not calme:
             self._cote_frappe(tr, rel, kmh)
         if devant:
@@ -1002,7 +1060,7 @@ class Overlay:
             self._pastille(58, (y_haut + y_bas) / 2, f"{e['ecart_m']:.0f} m", self.TEXTE, gras=True)
             # sous la ligne meteo du haut, pour ne jamais la chevaucher
             self._pastille(40, max(62, self.CY + devant[0] * self.K), self.t("ahead"), "#8fb3e6")
-        self._pastille(40, self.CY, self.t("you"), "#ffb066")
+        self._pastille(26 if "g" in self.cote.etat else 40, self.CY, self.t("you"), "#ffb066")
         if e is not None:
             self._jauge(e)
         self._meteo()
@@ -1080,6 +1138,35 @@ class Overlay:
         if t < 0.5:
             return self._melange("#ffd23f", "#ff8c1a", t / 0.5)              # jaune -> orange
         return self._melange("#ff8c1a", "#ff3030", (t - 0.5) / 0.5)          # orange -> rouge
+
+    COTE_X = 63                # ecart de cote dessine : toujours le meme (iRacing ne le donne pas)
+    COTE_PX_M = 24.0           # pixels par metre devant / derriere (longueur d'une voiture : environ 4,7 m)
+    COTE_MAX_AVANT = 30.0      # reste sous le nuage
+    COTE_MAX_ARRIERE = 55.0
+
+    def _voitures_cote(self):
+        """0.3.9 : voiture(s) rouge(s) a cote de la votre. Dessin fixe, sans clignotement."""
+        etat = self.cote.etat
+        for k in [k for k in self._cote_y if k not in etat]:
+            del self._cote_y[k]
+        for k, v in etat.items():
+            cible = max(-self.COTE_MAX_AVANT, min(self.COTE_MAX_ARRIERE, -v["m"] * self.COTE_PX_M))
+            y = self._cote_y.get(k)
+            y = self._cote_y[k] = cible if y is None else y + 0.3 * (cible - y)
+            num = self.src.numeros().get(v["idx"], "") if v["idx"] is not None and y < 18 else ""
+            dessin_voiture.dessiner(self.canvas, self._tr(self.CX + (-self.COTE_X if k == "g" else self.COTE_X), self.CY + y),
+                                    self.K * self.echelle, carrosserie="#c01818", bord="#ff6a6a", numero=num,
+                                    silhouette=self._silhouette(v["idx"]) if v["idx"] is not None else "gt")
+
+    def _texte_cote(self):
+        etat = self.cote.etat
+        if len(etat) == 2:
+            return self.t("Cars on both sides")
+        if "g" in etat:
+            return self.t("2 cars on the left" if etat["g"]["n"] > 1 else "Car on the left")
+        if "d" in etat:
+            return self.t("2 cars on the right" if etat["d"]["n"] > 1 else "Car on the right")
+        return ""
 
     def _sillage(self, tr, y0, longueur, coul_asp=None, actif=True):
         """Zone d'air calme derriere la voiture devant : couleur de l'aspiration, qui s'estompe."""
@@ -1317,7 +1404,10 @@ class Overlay:
                 l4 = self.t("Tailwind: brake a bit earlier")
             elif kmh >= 10 and 55 <= a <= 125:
                 l4 = self.t("Crosswind: the car may drift {s}", s=self.t("left" if rel > 0 else "right"))
-        self._texte_ajuste(x, (y0 + 60) * s, l3, c3, 11, "bold")
+        cote = self._texte_cote()
+        if cote:
+            l3, c3 = cote, "#ff4a4a"
+        self._texte_ajuste(x, (y0 + 60) * s, l3, c3, 13 if cote else 11, "bold")
         self._texte_ajuste(x, (y0 + 80) * s, l4, c4, 9)
         msg, fin = self.message
         if time.time() < fin:

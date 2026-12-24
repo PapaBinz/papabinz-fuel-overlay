@@ -10,6 +10,7 @@
     "dessin_lisse": true,
     "lignes_discretes": true,
     "meteo_coins": true,
+    "voiture_cote": true,
     "lignes_vent": false
   },
   "vent": {
