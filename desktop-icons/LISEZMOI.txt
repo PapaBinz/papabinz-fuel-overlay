@@ -1,0 +1,69 @@
+﻿PapaBinZ Icônes 0.5
+===================
+
+INSTALLATION (une seule fois)
+1. Décompressez ce zip à un endroit où il restera (Documents, par exemple).
+2. Double-cliquez sur UN de ces deux fichiers :
+   installer_cadre.bat       une seule icône PapaBinZ, qui ouvre le cadre (conseillé).
+   creer_icones_bureau.bat   une icône par overlay, directement sur le Bureau.
+Vous pouvez passer de l'un à l'autre quand vous voulez. Avec le cadre, les icônes
+séparées quittent le Bureau et sont gardées dans anciens_raccourcis.
+Il faut Windows, Python 3 et au moins un overlay PapaBinZ déjà décompressé sur le PC.
+Les overlays et la Radio ne sont pas inclus : téléchargez-les séparément.
+https://github.com/PapaBinz/papabinz-fuel-overlay/releases
+N'utilisez pas le creer_icone_bureau.bat de la Radio : celui-ci fait déjà son icône.
+
+LE CADRE PapaBinZ
+  Double-clic sur une icône   ouvrir l'overlay (MASTER : tous à la fois).
+  Clic droit                  fermer, grandeur du cadre, verrou, autres options.
+  Glisser                     déplacer le cadre. Sa place est gardée.
+  Point rouge avec un !       une nouvelle version existe : clic droit.
+Le cadre ne s'ouvre pas tout seul avec Windows, sauf si vous cochez l'option dans
+son clic droit. Même alors, seul le cadre s'affiche : aucun overlay ne s'ouvre.
+S'il est caché derrière une fenêtre, double-cliquez l'icône PapaBinZ.
+
+L'ICÔNE PapaBinZ MASTER
+Un double-clic ouvre tous vos overlays, puis montre le panneau ON-OFF.
+Ceux qui sont déjà ouverts ne sont pas ouverts une deuxième fois.
+Pour tout fermer : TOUT FERMER dans le panneau.
+Les icônes individuelles fonctionnent toujours seules.
+Tire-Damage LMU n'est pas inclus : il s'ouvre avec sa propre icône.
+
+L'ICÔNE PapaBinZ ON-OFF
+  ON (vert)       l'overlay est ouvert.
+  CACHÉ (orange)  il est ouvert, mais invisible : il attend iRacing.
+  OFF (gris)      il est fermé.
+Boutons : OUVRIR ou FERMER pour chacun, TOUT OUVRIR et TOUT FERMER.
+L'icône Fuel ouvre aussi Pit Exit : c'est le même programme.
+
+RIEN NE S'OUVRE TOUT SEUL
+L'installation arrête l'ouverture automatique des overlays PapaBinZ
+avec Windows. Leurs raccourcis sont rangés dans demarrages_ranges, pas supprimés.
+Si vous la réactivez un jour dans un overlay, une ligne orange le dira dans le
+panneau, avec un bouton ARRÊTER.
+
+QUAND VOUS QUITTEZ IRACING
+Les overlays ouverts avec les icônes se ferment seuls, et le panneau aussi, environ
+30 secondes après la fermeture complète d'iRacing (le simulateur ET son menu).
+Changer de piste ne ferme rien : les overlays attendent la prochaine séance.
+Pour les garder ouverts, décochez « Tout fermer quand je quitte iRacing » dans le
+panneau ON-OFF.
+
+MISES À JOUR
+- L'icône ouvre la version la plus récente trouvée sur le PC. Elle ne télécharge
+  et n'installe rien.
+- Quand un overlay a vu une nouvelle version sur GitHub, le panneau l'affiche en
+  orange. Clic droit sur la ligne : page de téléchargement, ou choix d'une copie.
+- Le plus simple : fermez l'overlay, puis copiez les nouveaux fichiers par-dessus
+  les anciens. Vos réglages restent et l'icône suit.
+
+BON À SAVOIR
+- Ne déplacez pas ce dossier. Si vous le déplacez, refaites l'installation.
+- Un overlay ouvert autrement (lancer.bat) s'affiche ON, mais se ferme avec son
+  propre clic droit > Quitter.
+- Les anciens raccourcis du même nom vont dans anciens_raccourcis.
+- En cas de problème, regardez erreurs.txt dans ce dossier.
+
+Cet outil n'échange rien avec iRacing : il regarde seulement si son programme est
+ouvert, comme le Gestionnaire des tâches. Il ne modifie pas vos overlays.
+Projet personnel, non affilié à iRacing.
