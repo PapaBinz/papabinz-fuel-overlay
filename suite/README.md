@@ -6,8 +6,6 @@ One small frame to open and close the PapaBinZ overlays for iRacing: Fuel (with 
 
 **Download the complete zip from the [Suite 1.0 release](https://github.com/PapaBinz/papabinz-fuel-overlay/releases/tag/suite-v1.0).** This folder has only the frame's source code: the five overlays are in their own folders of this repository, and the voice files are in the release zip.
 
-Tested in simulation; not yet confirmed on track.
-
 ## Install
 1. Close any PapaBinZ overlay already running.
 2. Extract the whole zip and put the `PapaBinZ-Suite` folder where it will stay.
