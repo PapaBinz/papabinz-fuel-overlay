@@ -20,3 +20,7 @@ temps_pneus.json
 radio/config.json
 radio/sons/
 radio/sons_fr/
+suite/overlays/
+suite/programme/cadre.json
+suite/programme/options.json
+suite/programme/demarrages_ranges/

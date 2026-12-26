@@ -1,0 +1,57 @@
+﻿PAPABINZ SUITE 1.0
+==================
+
+Un seul cadre pour ouvrir et fermer vos overlays iRacing :
+Fuel (avec Pit Exit), Tire-Damage, Wind & Draft, Race Engineer et Radio.
+
+INSTALLER (une seule fois)
+1. Fermez vos overlays et l'ancien cadre PapaBinZ s'ils sont ouverts.
+2. Clic droit sur le zip > Extraire tout. Placez le dossier PapaBinZ-Suite
+   à un endroit où il restera (par exemple Documents).
+3. Double-cliquez installer.bat. Il ajoute les modules manquants, copie les
+   réglages de vos anciens overlays, crée l'icône PapaBinZ Suite sur le
+   Bureau et ouvre le cadre.
+Python doit déjà être installé (python.org, case "Add python.exe to PATH").
+
+SE SERVIR DU CADRE
+- Un clic sur un logo ouvre l'overlay. Un autre clic le ferme.
+- Vert ON : ouvert. Gris OFF : fermé. Orange EN ATTENTE : l'overlay est ouvert,
+  mais il attend iRacing ou la piste pour s'afficher.
+- En piste, fermer demande un deuxième clic dans les 3 secondes. La case
+  devient rouge et demande FERMER ? Sans deuxième clic, rien ne se ferme.
+- Mes overlays rouvre d'un coup ceux que vous utilisiez la dernière fois
+  (ceux qui sont restés ouverts ensemble au moins une minute).
+- TOUT FERMER ferme tous les overlays. Le cadre reste ouvert.
+- FR / EN change la langue du cadre seulement. Chaque overlay garde la sienne.
+- Glissez le cadre pour le déplacer. Clic droit : taille, verrou, dossier de
+  l'overlay, fermer avec iRacing, fermer le cadre.
+Rien ne s'ouvre tout seul, ni avec Windows ni avec iRacing.
+
+VOS ANCIENS DOSSIERS
+- Ils sont seulement lus. Rien n'y est modifié ni supprimé.
+- S'il y avait un démarrage automatique, son raccourci est rangé dans
+  programme\demarrages_ranges.
+- N'ouvrez pas l'ancienne copie d'un overlay en même temps que la nouvelle.
+- Les réglages appris à partir de maintenant s'enregistrent dans la Suite.
+
+RAPPEL DES MISES À JOUR
+- Une fois par jour, le cadre regarde sur GitHub s'il existe une version plus
+  récente des 5 overlays ou de la Suite.
+- S'il y en a une, une case orange MISE À JOUR DISPONIBLE apparaît en haut et
+  un ! sur le logo. Cliquez la case pour voir laquelle et ouvrir sa page.
+- Rien n'est téléchargé ni installé tout seul.
+- Pour arrêter ce rappel : clic droit sur le cadre, décochez "Vérifier les
+  mises à jour". Le recocher vérifie tout de suite.
+- Pour installer : fermez l'overlay, puis copiez le contenu du nouveau dossier
+  par-dessus le sien dans "overlays". Vos réglages sont gardés.
+
+BON À SAVOIR
+- PapaBinZ Radio lit l'essence dans Fuel : ouvrez les deux ensemble.
+- Le Mans Ultimate n'est pas dans cette Suite.
+- Le cadre lit une seule donnée du SDK officiel d'iRacing : êtes-vous en
+  piste. Il n'envoie aucune commande à iRacing.
+- Si le cadre ne s'ouvre pas : double-cliquez ouvrir.bat. Les erreurs sont
+  notées dans programme\erreurs.txt.
+
+Logiciel gratuit et non officiel, sans lien avec iRacing.com Motorsport
+Simulations. Licence MIT.

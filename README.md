@@ -48,6 +48,11 @@ A small, free fuel overlay for iRacing, written in Python. It measures your fuel
 
 **0.9.19:** in timed races, the end of the race now follows the leader, like iRacing does. The chequered flag falls when the leader crosses the line after the clock reaches zero, so the overlay counts your laps until that moment. It also shows "EXTRA LAP POSSIBLE" when a faster leader may give you one more lap. The demo has a simulated leader.
 
+## All in one: PapaBinZ Suite
+**PapaBinZ Suite** puts the five iRacing overlays (Fuel with Pit Exit, Tire-Damage, Wind & Draft, Race Engineer and Radio) in one download, with one install and one desktop icon. A small frame opens and closes each one with a click, asks for a second click before closing on track, and tells you when a newer version exists. Each overlay is still available separately. See the [Suite README](suite/README.md), or download it from the [Suite 1.0 release](https://github.com/PapaBinz/papabinz-fuel-overlay/releases/tag/suite-v1.0).
+
+![PapaBinZ Suite: the frame (test view)](suite/screenshots/frame.png)
+
 ## Also here: PapaBinZ Tire/Damage Overlay for iRacing
 This repository also has a free **tyre and damage overlay** in the [`tire-damage-overlay`](tire-damage-overlay) folder. It estimates the wear and temperature of each tyre live, and recalibrates at each pit stop. It also shows the estimated impact zone after a hit, and a red front or rear downforce loss warning about 2 seconds after the hit. Since version 0.11, damage flashes for 15 seconds at most, then stays lit until the car is repaired. See the [iRacing Tire/Damage Overlay README](tire-damage-overlay/README.md), or download it from the [latest iRacing Tire/Damage release](https://github.com/PapaBinz/papabinz-fuel-overlay/releases/tag/tire-v0.21).
 
