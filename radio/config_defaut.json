@@ -1,0 +1,27 @@
+{
+  "prenom": "",
+  "voix": {"langue": "en", "nom_voix": "", "nom_sortie": "", "volume": 100, "vitesse": 1},
+  "radio": {
+    "silence": false,
+    "crus": false,
+    "force_sacres": "moyen",
+    "ligne_droite": true,
+    "essence_tours": 5,
+    "critique_s": 45,
+    "incident_s": 10,
+    "ecart_s": 60,
+    "lent_pct": 1.5,
+    "autre_classe_s": 10,
+    "temp_deg": 2,
+    "temps_tours": 4,
+    "perles_min": 6,
+    "sujets": {"essence": true, "puits": true, "spotter": true, "limiteur": true,
+                "drapeaux": true, "penalites": true, "incident": true, "fin": true,
+                "ecarts": true, "rivaux": true, "coach": true, "reglages": true, "rythme": true, "compte_boite": true, "compte_service": true,
+                "position": true, "sortie_pos": true, "temps": true, "temperature": true,
+                "formation": true, "sorties": true, "classes": true, "perles": true,
+                "degats": false, "pluie": true, "aspiration": false}
+  },
+  "ports": {"fuel": 8765, "pneus": 8766},
+  "affichage": {"x": 60, "y": 60, "verrou": false}
+}

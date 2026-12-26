@@ -1,0 +1,239 @@
+﻿PapaBinZ Radio 0.8.4 - Mike (première version publique)
+=================================================
+
+Mike, votre spotter et chef de course : une voix d'homme qui vous parle en piste dans iRacing,
+en français ou en anglais.
+Cette version parle seulement : elle n'écoute pas le micro et ne change rien aux puits.
+
+
+POUR COMMENCER
+1. Il faut Windows et Python 3 (python.org, cochez « Add python.exe to PATH »). Décompressez le zip dans son
+   propre dossier (pas dans celui de Fuel), puis double-cliquez une fois sur installer.bat.
+2. Double-cliquez sur demo.bat : une petite course inventée de quatre minutes et demie, sans iRacing.
+   ecouter_tout.bat : toutes les phrases de Mike dans la langue et le niveau choisis, l'une après l'autre (environ 8 minutes),
+   avec trois exemples de litres : 1, 42 et 105.
+   ecouter_coach.bat : seulement les phrases du coach et des réglages, environ une minute.
+3. Double-cliquez une fois sur creer_icone_bureau.bat : l'icône PapaBinZ Radio va sur votre Bureau.
+4. En piste : ouvrez PapaBinZ Fuel (nécessaire pour l'essence et les puits) et Tire/Damage, puis l'icône PapaBinZ Radio.
+   Mike dit « Mike here. Radio check. » dès qu'elle est ouverte. Un deuxième double-clic la ramène devant et le redit.
+   (En mode SILENCE, elle s'ouvre sans parler.)
+
+Laissez le dossier à la même place. Si vous le déplacez, refaites creer_icone_bureau.bat.
+Elle ne s'ouvre jamais toute seule, sauf si vous activez demarrage_auto_activer.bat.
+
+
+NOUVEAU DANS LA 0.8.4 : VOTRE NOM
+- Clic droit > « Votre nom / Your name », écrivez-le, puis ENREGISTRER ET ÉCOUTER.
+- Plus de 200 prénoms courants sont déjà enregistrés avec la voix de Mike, en anglais ou en français.
+- Un autre nom est dit par la voix de Windows, puis Mike continue : la voix change donc sur le nom.
+  Le petit son est gardé dans le dossier prenoms. Rien ne passe par Internet.
+- Case vide : Mike ne dit aucun nom. C'est le réglage de départ.
+
+
+NOUVEAU DANS LA 0.8.3 : L'ESSENCE PLUS TÔT
+- Un tour d'avance : « Fuel's getting low. Box next lap. » / « L'essence baisse. Rentre à la fin du prochain tour. »
+  (quand il reste moins de 3,5 tours d'essence, comptés à la ligne d'arrivée)
+- Au début du tour suivant : « Box this lap for fuel. Don't miss the entry. » /
+  « Rentre ce tour-ci pour l'essence. Manque pas l'entrée. »
+- Une seule fois chacune par relais, en course et en pratique. Jamais dans les derniers 20 % du tour : trop tard pour rentrer.
+- Rien si vous avez assez d'essence pour finir, si les puits sont fermés, en qualification ou sur la grille.
+- Si Fuel donne déjà son alerte PIT, c'est « Box this lap. Fuel's critical. » qui parle, comme avant.
+- En suivant Mike, vous rentrez avec environ 1,5 tour d'essence dans le réservoir.
+
+
+NOUVEAU DANS LA 0.8.2 (d'après une vraie course)
+- Aucune annonce d'essence sur la grille, pendant le tour de formation ou après l'arrivée.
+- Si vous avez assez d'essence pour finir : plus de « Pit is open », « If we box... » ni « five laps of fuel left ».
+  Fuel garde une réserve de sécurité ; Mike calcule de son côté s'il y en a assez pour vrai. Dans le doute, il parle.
+- Quand le spotter coupe une phrase, Mike la recommence seulement si elle est importante (puits, essence critique,
+  pénalité, dernier tour, réglage), et une seule fois.
+- « Debris on track » : au plus une fois aux 5 minutes.
+- Aucun conseil de réglage dans les 2 derniers tours d'une course.
+
+
+LE COACH (plus bavard, 0.8.1) : EN PRATIQUE SEULEMENT
+- Bouton COACH : vert plein = il travaille ; contour vert = allumé, mais muet (course, qualification, Warmup) ;
+  gris = éteint par vous. Un clic change, et le choix est gardé.
+- Il attend 3 tours propres, puis compare vos 3 derniers tours propres à VOTRE meilleur passage dans chaque virage de la séance.
+  Ce n'est pas une comparaison avec un pro.
+- Il vise DEUX conseils par tour, dans deux virages différents, avant le virage. Il parle dès 0,05 seconde perdue,
+  et seulement si la même cause revient dans au moins 2 de ces 3 tours.
+- Il en dit moins de deux s'il n'a rien de vrai à dire, si le virage arrive trop vite, ou si une voiture est proche.
+- Le même virage : deux tours de suite au plus, puis un tour de pause.
+- Sous 0,08 seconde, il donne le conseil sans chiffre.
+  « Prochain virage. Tu perds deux dixièmes. Remets les gaz plus tôt. »
+- Après le virage : « C'est mieux. » ou « Ton meilleur passage ici. » Sinon, il ne dit rien.
+- Un tour avec puits, sortie de piste, incident, drapeau, voiture à côté, ou plus lent de 3 % ne compte pas.
+- Il se tait si une voiture est à moins de 40 mètres, et recommence à zéro si la piste devient mouillée ou sèche.
+
+
+RÉGLAGES AU VOLANT : PRATIQUE ET COURSE, McLAREN 720S GT3 SEULEMENT
+- Mike dit le chiffre ; c'est VOUS qui tournez la molette. Il ne change rien.
+- L'arrière glisse au freinage (oversteer) : frein avant 0,5 de plus. L'avant ne tourne pas (understeer) : 0,5 de moins.
+  L'arrière glisse à la sortie, sur les gaz : TC un cran de plus.
+- Seulement si le problème revient au même endroit sur 3 des 4 derniers tours. Au plus un message aux 3 tours en pratique
+  et aux 5 tours en course. Jamais à plus de 1,5 de votre réglage de départ, et TC au plus à 7.
+- Si vous changez le réglage, il regarde 3 tours, puis dit « Garde-le » ou « Reviens à... ». Si c'est partagé, il ne dit rien.
+- Si vous ne changez rien, il n'insiste pas : un seul rappel, au moins 10 tours plus tard.
+- L'understeer est DÉDUIT (le volant tourne plus, la voiture non) : moins sûr que l'oversteer.
+- Rien sur l'ABS : iRacing ne donne pas la vitesse des roues, donc un blocage ne se voit pas.
+- Muet en qualification, sous drapeau jaune, aux puits et sur piste mouillée.
+- Clic droit > Sujets : « Coach de pilotage » et « Réglages au volant » ont chacun leur case.
+
+
+LANGUE ET FORCE DES SACRES
+- Clic droit > Langue : Anglais (voix de Mike), Français (voix de Mike) ou Français (voix de Windows).
+  Mike commence TOUJOURS en anglais à l'ouverture. Si vous passez au français, c'est jusqu'à la fermeture de la Radio.
+  Les écoutes (demo, ecouter_tout, ecouter_coach) partent aussi en anglais, mais gardent la langue que vous y choisissez.
+- Clic droit > Force des sacres (visible en français) :
+    Doux  : maudit, bout de viarge, torrieu
+    Moyen : merde, fuck, ciboire (choisi au départ)
+    Fort  : câlice, tabarnak, ostie
+  Le niveau compte seulement si le bouton CRU est allumé. Le niveau est gardé.
+- Votre nom (voir 0.8.4) : au plus une fois par tour, et seulement à l'ouverture, au départ, à l'arrivée,
+  au meilleur tour, dans un conseil et dans une râlerie.
+
+
+LE BOUTON CRU
+- ÉTEINT au départ. Un clic l'allume. Langage grossier : à vous de choisir.
+- Orange = allumé : la phrase normale et la phrase crue passent en alternance.
+- Gris = éteint : phrases normales seulement. Le choix est gardé pour la prochaine fois.
+- Le spotter, les comptes à rebours, les litres et la sortie libre n'ont jamais de version crue.
+
+
+CE QU'ELLE DIT
+(Le texte exact s'affiche dans la fenêtre. Il est dans phrases_fr.py et phrases_en.py ; les exemples plus bas mêlent les deux langues.)
+- En entrant dans la voiture : « Prépare-toi. Reste propre. »
+- À 5 tours d'essence : « Essence pour environ cinq tours. »
+  (rien si vous avez assez d'essence pour finir)
+- En course, « Pit is closed. Too early to finish on one stop. » : Fuel affiche TROP TÔT depuis 15 secondes.
+- « Pit is open. One stop gets us to the end. » : la bande PIT OPEN de Fuel s'allume. Un arrêt anticipé suffit.
+- « Pit is closed by race control. Stay out. » : la direction de course a fermé les puits.
+  Dit une fois à chaque changement. Rien en essai ou en qualification, ni si aucun arrêt n'est nécessaire.
+- Moins de 3,5 puis 2,5 tours d'essence à la ligne : « prochain tour », puis « ce tour-ci » (voir 0.8.3).
+- Quand Fuel affiche l'alerte PIT : « Rentre ce tour-ci. Essence critique. »
+  (la seule phrase répétée, toutes les 45 secondes)
+- En entrant aux puits : « Quarante-deux litres demandés. »
+  ou « Attention, l'essence n'est pas cochée. »
+  (en anglais : « We're putting forty-two litres in. », de 1 à 120 litres, arrondi au litre ;
+  au-dessus de 120 : « We're putting fuel in. »)
+  C'est la quantité demandée à iRacing, pas celle déjà versée.
+- Quand Fuel affiche GO / RISQUE / ATTENTION :
+  « Sortie libre dans ta classe. » ou « Trafic à la sortie. »
+- « La pluie commence. »
+- « Bonne aspiration. »  (éteint au départ : clic droit > Sujets)
+
+
+LES NEUF AJOUTS DE LA 0.6
+- Position et dépassements : « Nice pass. P eight. », « We lost a place. P nine. », « We're now P five. »
+  Position dans VOTRE classe, dite quand elle tient depuis 4 secondes. Une place gagnée parce que l'autre s'arrête
+  ou sort de piste n'est pas appelée un dépassement.
+- Position estimée à la sortie des puits : « If we box, we'll come out around P seven. »
+  Dite quand Fuel affiche PIT OPEN, à l'alerte PIT, et à l'entrée des puits si le chiffre a changé.
+  C'est une ESTIMATION, souvent à une ou deux places près. Il faut Fuel ouvert, un premier arrêt mesuré par Fuel
+  avec cette voiture sur cette piste, et qu'une voiture soit déjà entrée et sortie des puits devant Mike
+  (repères gardés dans reperes_puits.json). Sinon il se tait.
+- Température de la piste et de l'air : quand elle change de plus de 2 degrés. Au plus une fois aux 2 minutes.
+- Tour de formation : au début, puis « Green flag soon. » vers la fin.
+- Vos sorties de piste, de façon APPROXIMATIVE : « We're off track. » après 2 secondes dehors ;
+  « Track limits. » seulement si iRacing ajoute un incident. Un simple passage sur le vibreur ne dit rien.
+- Temps au tour : « Last lap, one forty-two point three. » aux 4 tours en course, aux 2 tours en essai,
+  à chaque tour en qualification, et avec chaque meilleur tour. Tours propres seulement, de 20 secondes à 3 minutes.
+- Autre classe : « Faster class coming up behind. » / « Slower class traffic ahead. » à environ 10 secondes.
+  Une seule annonce par peloton.
+- Perles de sagesse : une aux 5 à 8 minutes, jamais en bataille ni dans les derniers tours.
+  Aucune ne revient avant que les dix soient passées.
+- Râleries : seulement après trois ennuis en 5 minutes (places perdues, sorties), au plus une aux 10 minutes.
+Chaque sujet a sa case (clic droit > Sujets). Perles et râleries partagent la même.
+Réglages dans config.json, avec le Bloc-notes, Radio fermée : autre_classe_s, temp_deg, temps_tours, perles_min.
+
+
+LA COURSE
+- Drapeaux : vert, bleu, jaune, neutralisation, départ au prochain tour, rouge, débris, blanc, damier.
+- Pénalité (drapeau noir) : « We have a penalty. Pit within three laps. Read the message... »
+  puis un rappel en passant la ligne, et à l'entrée des puits comment la purger :
+    passage par les puits (drive-through) : ne vous arrêtez pas ;
+    stop and go ou temps d'attente (hold) : restez dans votre boîte jusqu'à ce que ça s'efface ;
+    aucun service : enlevez essence et pneus AVANT la boîte, sinon iRacing ajoute du temps.
+  « Penalty cleared. » quand le drapeau noir disparaît.
+  iRacing écrit le genre et la durée (ex. 40 secondes) à l'écran, mais ne les donne pas aux logiciels :
+  Mike ne peut donc pas les lire. Il ne devine jamais.
+- « Slow down penalty. » : levez le pied quand c'est sûr, jusqu'à ce que ça s'efface.
+- « Meatball flag » : voiture trop endommagée, réparation obligatoire. Dit UNE seule fois.
+  C'est le seul message de dommages. Les chocs ne sont plus annoncés (case « Chaque choc » dans Sujets).
+- Incident à moins de 10 secondes devant : « Accident ahead! », « Car off track ahead. », « Slow car ahead. »
+- Quatre, trois et deux derniers tours, puis le dernier (course et qualification).
+  « About » = le nombre dépend encore du leader. Course au temps : aussi 5, 2 et 1 minute.
+- Écarts sous 30 secondes avec l'adversaire de votre classe devant et derrière :
+  redits seulement si l'écart change ou après trois tours. « We're catching him. » / « He's catching us. »
+- Ce même adversaire entre aux puits, puis en ressort (devant ou derrière vous, avec l'écart).
+- Rythme : meilleur tour et tours réguliers encouragés ; tour plus lent de 1,5 % que votre rythme, grondé.
+  Au plus une fois aux 3 ou 4 tours. Jamais sous la pluie, sous neutralisation, après un arrêt,
+  ni quand la flèche d'économie de Fuel est affichée.
+
+
+LE SPOTTER
+- « Car left. » / « Car right. »             voiture à côté
+- « Two cars left. » / « Two cars right. »   deux du même côté
+- « Three wide, you're in the middle. »      une de chaque côté
+- « Still there. »                           toutes les 3 secondes tant qu'elle est là
+- « Clear left. » / « Clear right. »         le côté est libre (après 0,15 seconde)
+- « Clear all round. »                       les deux côtés se libèrent ensemble
+Lecture toutes les 50 ms. Il se tait sous 36 km/h et dans la voie des puits.
+
+
+LES PUITS
+- « Don't forget the pit limiter. »   vous approchez des puits, limiteur éteint
+- « Pit limiter, now! »               dans la voie des puits, limiteur éteint
+- « Pit limiter on. »                 limiteur allumé
+- « Five, four, three, two, one, box! »   jusqu'à votre boîte (« Box! » à 10 mètres)
+- « Ten seconds. Five, four, three, two, one. »   avant la fin du service
+- « Go, go, go! »                     iRacing signale la fin du service
+- « Limiter off. »                    sorti des puits, limiteur encore allumé
+Le compte du service est une ESTIMATION : essence mesurée pendant l'arrêt, réparations données par iRacing.
+Avec des pneus, il ne sort qu'après un premier arrêt avec les mêmes pneus (temps gardé dans temps_pneus.json).
+Avant cela : pas de compte, seulement « Go ». Fiez-vous au « Go », jamais au « one ».
+
+
+QUI PARLE EN PREMIER
+1. Le spotter : même en virage, il coupe tout le reste. 2. Les nouveaux messages des puits.
+3. Incident devant, puis pénalités, drapeaux jaune et rouge, essence critique, litres et sortie. 4. Le reste attend une ligne droite sans voiture à côté, au plus 12 secondes.
+Une phrase importante coupée est reprise une seule fois ; les autres ne sont pas répétées.
+Clic droit > « Attendre une ligne droite » pour enlever cette attente.
+Clic droit > Sujets : chaque nouveauté a sa case.
+
+
+LA PETITE FENÊTRE
+- Trois points verts = iRacing, Fuel et Pneus/Dégâts sont bien reçus.
+- Bouton SILENCE : elle ne dit plus rien, même l'essence critique.
+- Clic droit : votre nom, tester la voix, la langue, la force des sacres, les termes crus, le casque ou haut-parleur,
+  le volume (de 100 % à 5 %), les sujets (et avec la voix de Windows : la voix et la vitesse), verrouiller la position, quitter.
+- Glissez-la où vous voulez avec la souris.
+- demarrage_auto_activer.bat : la Radio s'ouvrira toute seule avec iRacing (facultatif).
+
+
+SI ELLE NE PARLE PAS
+Avec la voix de Windows seulement :
+« Aucune voix française dans Windows » : Paramètres de Windows > Heure et langue > Voix
+> Ajouter des voix > Français (Canada). Puis fermez et relancez la Radio.
+Autre problème : ouvrez une « Issue » sur GitHub avec diagnostic.txt (et erreurs.txt s'il existe).
+https://github.com/PapaBinz/papabinz-fuel-overlay/issues
+
+
+LIMITES
+- Essence, puits et sortie viennent de PapaBinZ Fuel ; les chocs, de PapaBinZ Tire/Damage.
+  (Les chocs sont éteints au départ.) Si l'overlay est fermé, ou si sa page tablette est désactivée, la Radio se tait sur ces sujets.
+- L'endroit d'un choc est une estimation : iRacing ne le publie pas.
+- « Sortie libre » est l'estimation de Fuel, normalement pour votre classe seulement. Regardez toujours.
+- Tire/Damage a déjà sa propre voix (usure et température des pneus) : bouton SOUND / MUTE dans Tire/Damage.
+- CrewChief n'est pas modifié. Fermez-le pendant les essais : deux spotters en même temps, c'est mélangeant.
+- Gardez CrewChief installé tant que Mike n'a pas fait ses preuves en course.
+- iRacing dit de quel côté est une voiture, pas à quelle distance. Un spotter peut se tromper : regardez toujours.
+
+
+RÈGLES D'IRACING
+Lecture seule du SDK officiel d'iRacing et des chiffres de vos overlays sur ce PC.
+Aucune commande n'est envoyée à iRacing : ni puits, ni volant, ni pédales.
+Les phrases de Mike sont des fichiers dans les dossiers sons (anglais) et sons_fr (français). Rien n'est envoyé sur Internet.
+Les phrases de Mike viennent d'une voix de synthèse : ce ne sont pas les enregistrements de CrewChief.
+Outil non officiel, non affilié à iRacing.

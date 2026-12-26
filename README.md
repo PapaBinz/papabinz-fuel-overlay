@@ -66,6 +66,11 @@ The [`race-engineer`](race-engineer) folder has **PapaBinZ Race Engineer**: a sm
 
 ![PapaBinZ Race Engineer: report after a run (demo)](race-engineer/screenshots/report_demo.png)
 
+## Also here: PapaBinZ Radio
+The [`radio`](radio) folder has **PapaBinZ Radio**: Mike, a voice spotter, race engineer and practice coach in English or French. You can type your own name, and strong language is off until you turn it on. Wheel setting advice is for the McLaren 720S GT3 only. See the [Radio README](radio/README.md), or download it with the voice files from the [Radio 0.8.4 release](https://github.com/PapaBinz/papabinz-fuel-overlay/releases/tag/radio-v0.8.4).
+
+![PapaBinZ Radio: the window and the name box](radio/screenshots/name_box.png)
+
 ## Also here: PapaBinZ Icons
 The [`desktop-icons`](desktop-icons) folder has **PapaBinZ Icons**: one desktop icon that opens a small frame with all your PapaBinZ overlays, a MASTER icon that opens them together, and an ON-OFF panel. The overlays are separate downloads. Its menus are in French for now. See the [Icons README](desktop-icons/README.md), or download it from the [Icons 0.5 release](https://github.com/PapaBinz/papabinz-fuel-overlay/releases/tag/icons-v0.5).
 

@@ -21,7 +21,7 @@ The menus and messages of this tool are **in French** for now.
 
 **Good to know:** the installation stops the PapaBinZ overlays from opening by themselves with Windows. Their startup shortcuts are moved to `demarrages_ranges`, not deleted. If you move the folder, run the installation again.
 
-The Radio icon is for PapaBinZ Radio, a separate download that is not published yet. The Le Mans Ultimate overlay is not part of the frame.
+The Radio icon is for PapaBinZ Radio, a [separate download](https://github.com/PapaBinz/papabinz-fuel-overlay/releases/tag/radio-v0.8.4). The Le Mans Ultimate overlay is not part of the frame.
 
 ## Legal and privacy
 It exchanges nothing with iRacing. It only checks whether the iRacing program is open, like Task Manager does, and it does not modify the overlays. No internet access is needed.
