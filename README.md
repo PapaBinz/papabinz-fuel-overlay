@@ -1,5 +1,25 @@
 # PapaBinZ Fuel Overlay for iRacing
 
+## New: PapaBinZ Suite 1.1
+
+**Five free iRacing overlays in one download. Everything is included, nothing else to install.**
+
+- **Fuel (with Pit Exit):** fuel to add, pit warning, traffic at pit exit
+- **Tire-Damage:** estimated tire wear and impact zone
+- **Wind & Draft:** wind on your car and draft from the car ahead
+- **Race Engineer:** advice from your own laps (McLaren 720S GT3)
+- **Radio:** Mike, your spotter and crew chief, in English or French
+
+One small frame opens and closes each overlay with a click, and asks for a second click on track.
+
+**[Download PapaBinZ Suite 1.1](https://github.com/PapaBinz/papabinz-fuel-overlay/releases/tag/suite-v1.1)** · [Read the guide](suite/README.md)
+
+Extract the zip, double-click `installer.bat`, then use the desktop icon.
+
+![PapaBinZ Suite: the frame (test view)](suite/screenshots/frame.png)
+
+## Fuel Overlay on its own
+
 A small, free fuel overlay for iRacing, written in Python. It measures your fuel use lap after lap, works out how many litres you need at the next stop to finish the race, and **writes that amount into the iRacing pit box for you**. You don't have to touch the fuel box during the race.
 
 ![Detailed view](screenshots/detailed.png)
@@ -47,11 +67,6 @@ A small, free fuel overlay for iRacing, written in Python. It measures your fuel
 **0.9.20:** pit exit traffic now has its own window, "PapaBinZ Pit Exit", separate from the fuel calculator. It opens with the fuel window and you can put it on another screen. It has the exit band, the GO / RISK / CAUTION start signal, the green or orange outline, the rivals and the stop box. Each window has its own detailed, compact and banner sizes. The fuel window right-click menu has "Fenêtre Pit Exit (sortie des puits) : montrer / cacher" (Pit Exit window: show / hide).
 
 **0.9.19:** in timed races, the end of the race now follows the leader, like iRacing does. The chequered flag falls when the leader crosses the line after the clock reaches zero, so the overlay counts your laps until that moment. It also shows "EXTRA LAP POSSIBLE" when a faster leader may give you one more lap. The demo has a simulated leader.
-
-## All in one: PapaBinZ Suite
-**PapaBinZ Suite** puts the five iRacing overlays (Fuel with Pit Exit, Tire-Damage, Wind & Draft, Race Engineer and Radio) in one download, with one install and one desktop icon. Everything is included: nothing else to install. A small frame opens and closes each one with a click, asks for a second click before closing on track, and tells you when a newer version exists. Each overlay is still available separately. See the [Suite README](suite/README.md), or download it from the [Suite 1.1 release](https://github.com/PapaBinz/papabinz-fuel-overlay/releases/tag/suite-v1.1).
-
-![PapaBinZ Suite: the frame (test view)](suite/screenshots/frame.png)
 
 ## Also here: PapaBinZ Tire/Damage Overlay for iRacing
 This repository also has a free **tyre and damage overlay** in the [`tire-damage-overlay`](tire-damage-overlay) folder. It estimates the wear and temperature of each tyre live, and recalibrates at each pit stop. It also shows the estimated impact zone after a hit, and a red front or rear downforce loss warning about 2 seconds after the hit. Since version 0.11, damage flashes for 15 seconds at most, then stays lit until the car is repaired. See the [iRacing Tire/Damage Overlay README](tire-damage-overlay/README.md), or download it from the [latest iRacing Tire/Damage release](https://github.com/PapaBinz/papabinz-fuel-overlay/releases/tag/tire-v0.21).
