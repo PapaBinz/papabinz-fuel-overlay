@@ -13,7 +13,7 @@ import sys
 import threading
 import time
 
-VERSION = "1.0"
+VERSION = "1.1"
 WINDOWS = sys.platform.startswith("win")
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 SUITE = os.path.dirname(DOSSIER)
@@ -188,13 +188,16 @@ def etats():
 
 
 # ---------------------------------------------------------------- ouvrir et fermer
+OPTIONS = ["-E", "-s"]                # le moteur inclus ignore tout autre Python installe sur ce PC
+
+
 def pythonw():
-    p = os.path.join(os.path.dirname(sys.executable), "pythonw.exe")
-    return p if os.path.exists(p) else sys.executable
+    p = os.path.join(SUITE, "moteur", "pythonw.exe")
+    return p if WINDOWS and os.path.exists(p) else sys.executable
 
 
 def ouvrir(cle):
-    subprocess.Popen([pythonw(), os.path.join(DOSSIER, "ouvrir.py"), cle], cwd=DOSSIER)
+    subprocess.Popen([pythonw(), *OPTIONS, os.path.join(DOSSIER, "ouvrir.py"), cle], cwd=DOSSIER)
 
 
 def fermer(cle):

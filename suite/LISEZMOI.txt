@@ -1,4 +1,4 @@
-﻿PAPABINZ SUITE 1.0
+﻿PAPABINZ SUITE 1.1
 ==================
 
 Un seul cadre pour ouvrir et fermer vos overlays iRacing :
@@ -8,10 +8,15 @@ INSTALLER (une seule fois)
 1. Fermez vos overlays et l'ancien cadre PapaBinZ s'ils sont ouverts.
 2. Clic droit sur le zip > Extraire tout. Placez le dossier PapaBinZ-Suite
    à un endroit où il restera (par exemple Documents).
-3. Double-cliquez installer.bat. Il ajoute les modules manquants, copie les
-   réglages de vos anciens overlays, crée l'icône PapaBinZ Suite sur le
-   Bureau et ouvre le cadre.
-Python doit déjà être installé (python.org, case "Add python.exe to PATH").
+3. Double-cliquez installer.bat. Il copie les réglages de vos anciens overlays,
+   crée l'icône PapaBinZ Suite sur le Bureau et ouvre le cadre.
+Tout est inclus : rien d'autre à installer, et pas besoin d'Internet.
+Si Windows affiche un avertissement : Informations complémentaires, puis
+Exécuter quand même.
+
+VOUS AVEZ DÉJÀ LA SUITE 1.0
+Faites la même chose dans un nouveau dossier. Vos réglages, la position du
+cadre et vos choix sont repris. L'icône du Bureau ouvre ensuite la 1.1.
 
 SE SERVIR DU CADRE
 - Un clic sur un logo ouvre l'overlay. Un autre clic le ferme.
@@ -22,7 +27,8 @@ SE SERVIR DU CADRE
 - Mes overlays rouvre d'un coup ceux que vous utilisiez la dernière fois
   (ceux qui sont restés ouverts ensemble au moins une minute).
 - TOUT FERMER ferme tous les overlays. Le cadre reste ouvert.
-- FR / EN change la langue du cadre seulement. Chaque overlay garde la sienne.
+- FR / EN change la langue du cadre et celle de Mike dans Radio, tout de suite.
+  Les autres overlays gardent la leur.
 - Glissez le cadre pour le déplacer. Clic droit : taille, verrou, dossier de
   l'overlay, fermer avec iRacing, fermer le cadre.
 Rien ne s'ouvre tout seul, ni avec Windows ni avec iRacing.

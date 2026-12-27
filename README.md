@@ -49,7 +49,7 @@ A small, free fuel overlay for iRacing, written in Python. It measures your fuel
 **0.9.19:** in timed races, the end of the race now follows the leader, like iRacing does. The chequered flag falls when the leader crosses the line after the clock reaches zero, so the overlay counts your laps until that moment. It also shows "EXTRA LAP POSSIBLE" when a faster leader may give you one more lap. The demo has a simulated leader.
 
 ## All in one: PapaBinZ Suite
-**PapaBinZ Suite** puts the five iRacing overlays (Fuel with Pit Exit, Tire-Damage, Wind & Draft, Race Engineer and Radio) in one download, with one install and one desktop icon. A small frame opens and closes each one with a click, asks for a second click before closing on track, and tells you when a newer version exists. Each overlay is still available separately. See the [Suite README](suite/README.md), or download it from the [Suite 1.0 release](https://github.com/PapaBinz/papabinz-fuel-overlay/releases/tag/suite-v1.0).
+**PapaBinZ Suite** puts the five iRacing overlays (Fuel with Pit Exit, Tire-Damage, Wind & Draft, Race Engineer and Radio) in one download, with one install and one desktop icon. Everything is included: nothing else to install. A small frame opens and closes each one with a click, asks for a second click before closing on track, and tells you when a newer version exists. Each overlay is still available separately. See the [Suite README](suite/README.md), or download it from the [Suite 1.1 release](https://github.com/PapaBinz/papabinz-fuel-overlay/releases/tag/suite-v1.1).
 
 ![PapaBinZ Suite: the frame (test view)](suite/screenshots/frame.png)
 

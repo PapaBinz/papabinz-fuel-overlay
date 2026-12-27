@@ -55,6 +55,26 @@ def ecouter(port, demande):
     threading.Thread(target=boucle, daemon=True).start()
 
 
+MIKE = {"fr": "fr_mike", "en": "en"}
+
+
+def accorder_mike(app, racine):
+    """Radio : Mike parle la langue du bouton FR / EN du cadre, a l'ouverture et quand on la change."""
+    vue = [langue()]
+    app.cfg["voix"]["langue"] = MIKE[vue[0]]           # avant son premier mot
+
+    def suivre():
+        try:
+            l = langue()
+            if l != vue[0]:
+                vue[0] = l
+                if app.cfg["voix"].get("langue") != MIKE[l]:
+                    app._langue(MIKE[l])               # comme son menu Langue : il repond dans la nouvelle langue
+        finally:
+            racine.after(700, suivre)
+    racine.after(700, suivre)
+
+
 def main(cle):
     _c, nom, script, port, _d, _a = commun.PAR_CLE[cle]
     nom, dossier, lang = "PapaBinZ " + nom, commun.dossier_de(cle), langue()
@@ -75,6 +95,8 @@ def main(cle):
                 else:
                     racine.after(300, suivre)
             racine.after(300, suivre)
+            if cle == "radio":
+                accorder_mike(app, racine)
         d_origine(racine, n)
     tk.Misc.mainloop = mainloop
     chemin = os.path.join(dossier, script)

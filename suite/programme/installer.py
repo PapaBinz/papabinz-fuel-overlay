@@ -1,8 +1,9 @@
 # -*- coding: utf-8 -*-
 """PapaBinZ Suite - installation : modules, reglages deja appris, icone du Bureau. Ne supprime rien."""
-import importlib.util
+import importlib
 import os
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -11,7 +12,7 @@ import commun
 from textes import langue, t
 
 L = langue()
-MODULES = [("irsdk", "pyirsdk"), ("yaml", "pyyaml"), ("PIL", "pillow"), ("pyttsx3", "pyttsx3")]
+MODULES = ["tkinter", "irsdk", "yaml", "PIL.ImageTk", "pyttsx3", "comtypes", "pythoncom"]
 NOM = "PapaBinZ Suite"
 # ce que chaque overlay a appris ou enregistre chez l'utilisateur ; jamais ses programmes
 DONNEES = {
@@ -45,17 +46,65 @@ def icone():
                    "$s.TargetPath=$env:PB_EXE;$s.Arguments=$env:PB_ARGS;$s.WorkingDirectory=$env:PB_DIR;"
                    "$s.IconLocation=$env:PB_ICO;$s.Description=$env:PB_NOM;$s.Save()",
                    {"PB_LNK": lnk, "PB_EXE": commun.pythonw(), "PB_NOM": NOM, "PB_DIR": commun.DOSSIER,
-                    "PB_ARGS": f'"{os.path.join(commun.DOSSIER, "cadre.py")}"',
+                    "PB_ARGS": f'{" ".join(commun.OPTIONS)} "{os.path.join(commun.DOSSIER, "cadre.py")}"',
                     "PB_ICO": os.path.join(commun.DOSSIER, "icones", "cadre.ico")})
     return "" if r.returncode == 0 and os.path.exists(lnk) else (r.stderr.strip() or f"PowerShell ({r.returncode})")[:300]
 
 
 def modules():
-    manque = [p for m, p in MODULES if importlib.util.find_spec(m) is None]
-    if not manque:
-        return t("i_presents", L), True
-    ok = subprocess.run([sys.executable, "-m", "pip", "install"] + manque).returncode == 0
-    return (", ".join(manque), True) if ok else (t("i_echec", L), False)
+    """Tout est inclus : on verifie seulement que le zip a ete decompresse au complet."""
+    rates = [o[4] for o in commun.OVERLAYS if not commun.existe(o[0])]
+    for m in MODULES:
+        try:
+            importlib.import_module(m)
+        except Exception as e:
+            rates.append(f"{m} ({e})")
+    return (t("i_echec", L, ", ".join(rates)), False) if rates else (t("i_presents", L), True)
+
+
+def attendre_fermeture():
+    """Tant qu'un overlay ou le cadre est ouvert, ses derniers reglages ne sont pas encore enregistres."""
+    while True:
+        noms = [commun.PAR_CLE[c][1] for c, e in commun.etats().items() if e[0] != "off"]
+        s = socket.socket()
+        s.settimeout(1)
+        if s.connect_ex(("127.0.0.1", 47841)) == 0:
+            noms.append(t("i_cadre", L))
+        s.close()
+        if not noms:
+            return
+        print(t("i_fermez", L, ", ".join(noms)))
+        try:
+            input("   " + t("i_entree", L))
+        except EOFError:
+            return
+        print()
+
+
+def reprendre_cadre(ou=None):
+    """Position, langue et « Mes overlays » d'une Suite precedente. Elle n'est que lue."""
+    if os.path.exists(os.path.join(commun.DOSSIER, "cadre.json")):
+        return True
+    mieux, debut = (0, ""), time.time()
+    for racine, prof in ou or commun.racines():
+        base = racine.rstrip("\\/").count(os.sep)
+        for d, sous, _f in os.walk(racine):
+            if time.time() - debut > 40:
+                break
+            c = os.path.join(d, "programme", "cadre.json")
+            if "programme" in sous and "overlays" in sous and os.path.isfile(c):
+                mieux = max(mieux, (os.path.getmtime(c), os.path.join(d, "programme")))
+                sous[:] = []
+            if d.count(os.sep) - base >= prof:
+                sous[:] = []
+            sous[:] = [s for s in sous if s.lower() not in commun.IGNORER and not s.startswith(".")]
+    if mieux[1]:
+        for n in ("cadre.json", "options.json"):
+            a, b = os.path.join(mieux[1], n), os.path.join(commun.DOSSIER, n)
+            if os.path.isfile(a) and not os.path.exists(b):
+                shutil.copy2(a, b)
+        print("   [OK] " + t("i_repris", L, mieux[1]))
+    return True
 
 
 def usage(dossier, cle):
@@ -142,7 +191,12 @@ def main():
     if not ok:
         return 1
     print(t("i_reglages", L))
+    attendre_fermeture()
     ok = reglages()
+    try:
+        reprendre_cadre()
+    except OSError as e:
+        print(f"   [ERREUR] {e}")
     print("\n" + t("i_auto", L))
     try:
         noms = commun.arreter_automatiques()
@@ -159,7 +213,7 @@ def main():
     else:
         print(t("i_fin", L))
     print(t("i_place", L) + "\n  " + commun.SUITE + "\n")
-    subprocess.Popen([commun.pythonw(), os.path.join(commun.DOSSIER, "cadre.py")], cwd=commun.DOSSIER)
+    subprocess.Popen([commun.pythonw(), *commun.OPTIONS, os.path.join(commun.DOSSIER, "cadre.py")], cwd=commun.DOSSIER)
     return 1 if e or not ok else 0
 
 
