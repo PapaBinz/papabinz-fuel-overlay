@@ -18,6 +18,22 @@ Extract the zip, double-click `installer.bat`, then use the desktop icon.
 
 ![PapaBinZ Suite: the frame (test view)](suite/screenshots/frame.png)
 
+## Nouveau : PapaBinZ Suite 1.1 (en français)
+
+**Cinq overlays iRacing gratuits dans un seul téléchargement. Tout est inclus, rien d'autre à installer.**
+
+- **Fuel (avec Pit Exit) :** essence à ajouter, alerte pour rentrer aux puits, trafic à la sortie des puits
+- **Tire-Damage :** usure estimée des pneus et zone d'impact
+- **Wind & Draft :** vent sur votre voiture et aspiration de la voiture devant
+- **Race Engineer :** conseils tirés de vos propres tours (McLaren 720S GT3)
+- **Radio :** Mike, votre spotter et chef de course, en français ou en anglais
+
+Un petit cadre ouvre et ferme chaque overlay d'un clic, et demande un deuxième clic en piste.
+
+**[Télécharger PapaBinZ Suite 1.1](https://github.com/PapaBinz/papabinz-fuel-overlay/releases/tag/suite-v1.1)** · [Lire le guide en français](suite/LISEZMOI.txt)
+
+Faites Extraire tout sur le zip, double-cliquez `installer.bat`, puis utilisez l'icône du Bureau.
+
 ## Fuel Overlay on its own
 
 A small, free fuel overlay for iRacing, written in Python. It measures your fuel use lap after lap, works out how many litres you need at the next stop to finish the race, and **writes that amount into the iRacing pit box for you**. You don't have to touch the fuel box during the race.
