@@ -1,4 +1,4 @@
-# PapaBinZ Fuel Overlay for iRacing
+# PapaBinZ Overlays for iRacing
 
 ## New: PapaBinZ Suite 1.1
 
