@@ -1,3 +1,5 @@
+<img src="suite/programme/icones/cadre.png" alt="PapaBinZ Suite logo" width="128">
+
 # PapaBinZ Overlays for iRacing
 
 ## New: PapaBinZ Suite 1.1
