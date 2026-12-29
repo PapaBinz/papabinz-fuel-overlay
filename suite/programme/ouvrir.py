@@ -13,7 +13,7 @@ import time
 import tkinter as tk
 
 import commun
-from textes import langue, t
+from textes import langue, lire_reglages, t
 
 
 def message(titre, texte):
@@ -59,14 +59,13 @@ MIKE = {"fr": "fr_mike", "en": "en"}
 
 
 def accorder_mike(app, racine):
-    """Radio : Mike parle la langue du bouton FR / EN du cadre, a l'ouverture et quand on la change."""
-    vue = [langue()]
-    app.cfg["voix"]["langue"] = MIKE[vue[0]]           # avant son premier mot
+    """Spotter : Mike commence dans la langue du bouton FR / EN (PAPABINZ_LANGUE), puis suit ses changements."""
+    vue = [lire_reglages().get("langue")]
 
     def suivre():
         try:
-            l = langue()
-            if l != vue[0]:
+            l = lire_reglages().get("langue")
+            if l in MIKE and l != vue[0]:        # fichier illisible un instant : on ne change rien
                 vue[0] = l
                 if app.cfg["voix"].get("langue") != MIKE[l]:
                     app._langue(MIKE[l])               # comme son menu Langue : il repond dans la nouvelle langue
@@ -81,6 +80,8 @@ def main(cle):
     if not commun.existe(cle):
         message(nom, t("o_absent", lang, nom))
         return 1
+    if os.environ.get("PAPABINZ_LANGUE") not in MIKE:
+        os.environ["PAPABINZ_LANGUE"] = lang
     demande, d_origine = threading.Event(), tk.Misc.mainloop
 
     def mainloop(racine, n=0):

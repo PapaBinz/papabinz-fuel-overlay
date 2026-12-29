@@ -2,7 +2,7 @@
 
 # PapaBinZ Overlays for iRacing
 
-## New: PapaBinZ Suite 1.1
+## New: PapaBinZ Suite 1.2
 
 **Five free iRacing overlays in one download. Everything is included, nothing else to install.**
 
@@ -10,17 +10,17 @@
 - **Tire-Damage:** estimated tire wear and impact zone
 - **Wind & Draft:** wind on your car and draft from the car ahead
 - **Race Engineer:** advice from your own laps (McLaren 720S GT3)
-- **Radio:** Mike, your spotter and crew chief, in English or French
+- **Spotter:** Mike, your spotter and crew chief, in English or French. New: he calls your incident points (1x, 2x, 4x) and how many are left
 
 One small frame opens and closes each overlay with a click, and asks for a second click on track.
 
-**[Download PapaBinZ Suite 1.1](https://github.com/PapaBinz/papabinz-fuel-overlay/releases/tag/suite-v1.1)** · [Read the guide](suite/README.md)
+**[Download PapaBinZ Suite 1.2](https://github.com/PapaBinz/papabinz-overlay-suite/releases/tag/suite-v1.2)** · [Read the guide](suite/README.md)
 
 Extract the zip, double-click `installer.bat`, then use the desktop icon.
 
 ![PapaBinZ Suite: the frame (test view)](suite/screenshots/frame.png)
 
-## Nouveau : PapaBinZ Suite 1.1 (en français)
+## Nouveau : PapaBinZ Suite 1.2 (en français)
 
 **Cinq overlays iRacing gratuits dans un seul téléchargement. Tout est inclus, rien d'autre à installer.**
 
@@ -28,11 +28,11 @@ Extract the zip, double-click `installer.bat`, then use the desktop icon.
 - **Tire-Damage :** usure estimée des pneus et zone d'impact
 - **Wind & Draft :** vent sur votre voiture et aspiration de la voiture devant
 - **Race Engineer :** conseils tirés de vos propres tours (McLaren 720S GT3)
-- **Radio :** Mike, votre spotter et chef de course, en français ou en anglais
+- **Spotter :** Mike, votre spotter et chef de course, en français ou en anglais. Nouveau : il annonce vos X et combien il en reste
 
 Un petit cadre ouvre et ferme chaque overlay d'un clic, et demande un deuxième clic en piste.
 
-**[Télécharger PapaBinZ Suite 1.1](https://github.com/PapaBinz/papabinz-fuel-overlay/releases/tag/suite-v1.1)** · [Lire le guide en français](suite/LISEZMOI.txt)
+**[Télécharger PapaBinZ Suite 1.2](https://github.com/PapaBinz/papabinz-overlay-suite/releases/tag/suite-v1.2)** · [Lire le guide en français](suite/LISEZMOI.txt)
 
 Faites Extraire tout sur le zip, double-cliquez `installer.bat`, puis utilisez l'icône du Bureau.
 
@@ -87,30 +87,30 @@ A small, free fuel overlay for iRacing, written in Python. It measures your fuel
 **0.9.19:** in timed races, the end of the race now follows the leader, like iRacing does. The chequered flag falls when the leader crosses the line after the clock reaches zero, so the overlay counts your laps until that moment. It also shows "EXTRA LAP POSSIBLE" when a faster leader may give you one more lap. The demo has a simulated leader.
 
 ## Also here: PapaBinZ Tire/Damage Overlay for iRacing
-This repository also has a free **tyre and damage overlay** in the [`tire-damage-overlay`](tire-damage-overlay) folder. It estimates the wear and temperature of each tyre live, and recalibrates at each pit stop. It also shows the estimated impact zone after a hit, and a red front or rear downforce loss warning about 2 seconds after the hit. Since version 0.11, damage flashes for 15 seconds at most, then stays lit until the car is repaired. See the [iRacing Tire/Damage Overlay README](tire-damage-overlay/README.md), or download it from the [latest iRacing Tire/Damage release](https://github.com/PapaBinz/papabinz-fuel-overlay/releases/tag/tire-v0.21).
+This repository also has a free **tyre and damage overlay** in the [`tire-damage-overlay`](tire-damage-overlay) folder. It estimates the wear and temperature of each tyre live, and recalibrates at each pit stop. It also shows the estimated impact zone after a hit, and a red front or rear downforce loss warning about 2 seconds after the hit. Since version 0.11, damage flashes for 15 seconds at most, then stays lit until the car is repaired. See the [iRacing Tire/Damage Overlay README](tire-damage-overlay/README.md), or download it from the [latest iRacing Tire/Damage release](https://github.com/PapaBinz/papabinz-overlay-suite/releases/tag/tire-v0.21).
 
 ![Tire/Damage Overlay: impact zone and downforce loss](tire-damage-overlay/screenshots/damage.png)
 
 ## Also here: PapaBinZ Tire/Damage Overlay for Le Mans Ultimate
-The [`lmu-tire-damage-overlay`](lmu-tire-damage-overlay) folder has the same tyre and damage panel for **Le Mans Ultimate**. LMU publishes tyre wear, temperatures, dents and front / rear downforce live in its official shared memory, so this version shows the real values instead of estimates. It also shows a torn-off rear wing and punctures. See the [LMU Tire/Damage Overlay README](lmu-tire-damage-overlay/README.md), or download it from the [LMU Tire/Damage release](https://github.com/PapaBinz/papabinz-fuel-overlay/releases/tag/lmu-tire-v0.2). New in LMU 0.2: Italian display and voice. Tested in demo mode only so far.
+The [`lmu-tire-damage-overlay`](lmu-tire-damage-overlay) folder has the same tyre and damage panel for **Le Mans Ultimate**. LMU publishes tyre wear, temperatures, dents and front / rear downforce live in its official shared memory, so this version shows the real values instead of estimates. It also shows a torn-off rear wing and punctures. See the [LMU Tire/Damage Overlay README](lmu-tire-damage-overlay/README.md), or download it from the [LMU Tire/Damage release](https://github.com/PapaBinz/papabinz-overlay-suite/releases/tag/lmu-tire-v0.2). New in LMU 0.2: Italian display and voice. Tested in demo mode only so far.
 
 ## Also here: PapaBinZ Wind & Draft for iRacing
-The [`wind-overlay`](wind-overlay) folder has **PapaBinZ Wind & Draft**: a top view of your car with live airflow lines that turn with your heading, the wind's head / tail and cross parts in km/h, and the draft from the car ahead (gap in seconds and metres, a wake that turns yellow, orange then red as the slipstream gets stronger, a gauge, and the real speed gain compared with your own clean-air laps). iRacing gives one wind value for the whole track, measured at the start/finish line. See the [Wind & Draft README](wind-overlay/README.md), or download it from the [latest Wind & Draft release](https://github.com/PapaBinz/papabinz-fuel-overlay/releases/tag/wind-v0.3.10) (0.3.7: a word right of the car says HEAD, TAIL, SIDE L or SIDE R, changing only on straights, with a small weather cloud above it: sun, grey, or rain; the turning air lines are now optional; 0.3.6: no more dark shadow under the cars, so the slipstream beam is fully visible; 0.3.5: fixes Wind not opening when PapaBinZ Race Engineer is running; 0.3.4: track temperature top left and rain now top right; 0.3.3: small white arrows show where the wind hits the car, wind title in light blue; 0.3.1: wider slipstream beam in yellow > orange > red, no colour when there is no slipstream; 0.3: smooth, sharp drawing, light shadow and reflections, more discreet air lines). Version 0.2 was tried on track by the author (McLaren 720S GT3 EVO); 0.3 to 0.3.3 change only the drawing; the 0.3.4 rain reading is not yet verified in a rain session.
+The [`wind-overlay`](wind-overlay) folder has **PapaBinZ Wind & Draft**: a top view of your car with live airflow lines that turn with your heading, the wind's head / tail and cross parts in km/h, and the draft from the car ahead (gap in seconds and metres, a wake that turns yellow, orange then red as the slipstream gets stronger, a gauge, and the real speed gain compared with your own clean-air laps). iRacing gives one wind value for the whole track, measured at the start/finish line. See the [Wind & Draft README](wind-overlay/README.md), or download it from the [latest Wind & Draft release](https://github.com/PapaBinz/papabinz-overlay-suite/releases/tag/wind-v0.3.10) (0.3.7: a word right of the car says HEAD, TAIL, SIDE L or SIDE R, changing only on straights, with a small weather cloud above it: sun, grey, or rain; the turning air lines are now optional; 0.3.6: no more dark shadow under the cars, so the slipstream beam is fully visible; 0.3.5: fixes Wind not opening when PapaBinZ Race Engineer is running; 0.3.4: track temperature top left and rain now top right; 0.3.3: small white arrows show where the wind hits the car, wind title in light blue; 0.3.1: wider slipstream beam in yellow > orange > red, no colour when there is no slipstream; 0.3: smooth, sharp drawing, light shadow and reflections, more discreet air lines). Version 0.2 was tried on track by the author (McLaren 720S GT3 EVO); 0.3 to 0.3.3 change only the drawing; the 0.3.4 rain reading is not yet verified in a rain session.
 
 ![PapaBinZ Wind & Draft (demo)](wind-overlay/screenshots/overview_en.png)
 
 ## Also here: PapaBinZ Race Engineer for iRacing
-The [`race-engineer`](race-engineer) folder has **PapaBinZ Race Engineer**: a small panel that records your runs, then writes a report when you stop in your pit stall, with the result of your last setup change, the tire readings, where you lose time corner by corner, and one single change to try next. It learns only from your own laps, everything stays on your PC, and it never changes a setup by itself. See the [Race Engineer README](race-engineer/README.md), or download it from the [Race Engineer 0.2.2 release](https://github.com/PapaBinz/papabinz-fuel-overlay/releases/tag/engineer-v0.2.2). Young version: calibrated on the author's real runs at Watkins Glen (McLaren 720S GT3 EVO), but the 0.2 advice is not yet confirmed on track, and other cars use the same McLaren rules for now.
+The [`race-engineer`](race-engineer) folder has **PapaBinZ Race Engineer**: a small panel that records your runs, then writes a report when you stop in your pit stall, with the result of your last setup change, the tire readings, where you lose time corner by corner, and one single change to try next. It learns only from your own laps, everything stays on your PC, and it never changes a setup by itself. See the [Race Engineer README](race-engineer/README.md), or download it from the [Race Engineer 0.2.2 release](https://github.com/PapaBinz/papabinz-overlay-suite/releases/tag/engineer-v0.2.2). Young version: calibrated on the author's real runs at Watkins Glen (McLaren 720S GT3 EVO), but the 0.2 advice is not yet confirmed on track, and other cars use the same McLaren rules for now.
 
 ![PapaBinZ Race Engineer: report after a run (demo)](race-engineer/screenshots/report_demo.png)
 
-## Also here: PapaBinZ Radio
-The [`radio`](radio) folder has **PapaBinZ Radio**: Mike, a voice spotter, race engineer and practice coach in English or French. You can type your own name, and strong language is off until you turn it on. Wheel setting advice is for the McLaren 720S GT3 only. See the [Radio README](radio/README.md), or download it with the voice files from the [Radio 0.8.4 release](https://github.com/PapaBinz/papabinz-fuel-overlay/releases/tag/radio-v0.8.4).
+## Also here: PapaBinZ Spotter (formerly Radio)
+The [`radio`](radio) folder has **PapaBinZ Spotter**: Mike, a voice spotter, race engineer and practice coach in English or French. You can type your own name, and strong language is off until you turn it on. Wheel setting advice is for the McLaren 720S GT3 only. See the [Spotter README](radio/README.md). The current version, with its voice files, is included in [PapaBinZ Suite 1.2](https://github.com/PapaBinz/papabinz-overlay-suite/releases/tag/suite-v1.2).
 
-![PapaBinZ Radio: the window and the name box](radio/screenshots/name_box.png)
+![PapaBinZ Spotter: the window and the name box](radio/screenshots/name_box.png)
 
 ## Also here: PapaBinZ Icons
-The [`desktop-icons`](desktop-icons) folder has **PapaBinZ Icons**: one desktop icon that opens a small frame with all your PapaBinZ overlays, a MASTER icon that opens them together, and an ON-OFF panel. The overlays are separate downloads. Its menus are in French for now. See the [Icons README](desktop-icons/README.md), or download it from the [Icons 0.5 release](https://github.com/PapaBinz/papabinz-fuel-overlay/releases/tag/icons-v0.5).
+The [`desktop-icons`](desktop-icons) folder has **PapaBinZ Icons**: one desktop icon that opens a small frame with all your PapaBinZ overlays, a MASTER icon that opens them together, and an ON-OFF panel. The overlays are separate downloads. Its menus are in French for now. See the [Icons README](desktop-icons/README.md), or download it from the [Icons 0.5 release](https://github.com/PapaBinz/papabinz-overlay-suite/releases/tag/icons-v0.5).
 
 ![PapaBinZ Icons: the desktop frame](desktop-icons/screenshots/frame_demo.png)
 

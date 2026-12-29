@@ -1,4 +1,4 @@
-﻿PapaBinZ Radio 0.8.4 - Mike (première version publique)
+﻿PapaBinZ Spotter 0.8.6 - Mike (s'appelait Radio avant ; le dossier garde son ancien nom)
 =================================================
 
 Mike, votre spotter et chef de course : une voix d'homme qui vous parle en piste dans iRacing,
@@ -7,19 +7,25 @@ Cette version parle seulement : elle n'écoute pas le micro et ne change rien au
 
 
 POUR COMMENCER
-1. Il faut Windows et Python 3 (python.org, cochez « Add python.exe to PATH »). Décompressez le zip dans son
-   propre dossier (pas dans celui de Fuel), puis double-cliquez une fois sur installer.bat.
-2. Double-cliquez sur demo.bat : une petite course inventée de quatre minutes et demie, sans iRacing.
-   ecouter_tout.bat : toutes les phrases de Mike dans la langue et le niveau choisis, l'une après l'autre (environ 8 minutes),
-   avec trois exemples de litres : 1, 42 et 105.
-   ecouter_coach.bat : seulement les phrases du coach et des réglages, environ une minute.
-3. Double-cliquez une fois sur creer_icone_bureau.bat : l'icône PapaBinZ Radio va sur votre Bureau.
-4. En piste : ouvrez PapaBinZ Fuel (nécessaire pour l'essence et les puits) et Tire/Damage, puis l'icône PapaBinZ Radio.
-   Mike dit « Mike here. Radio check. » dès qu'elle est ouverte. Un deuxième double-clic la ramène devant et le redit.
-   (En mode SILENCE, elle s'ouvre sans parler.)
+- Ouvrez Fuel (nécessaire pour l'essence et les puits), Tire-Damage et Spotter dans le cadre PapaBinZ Suite.
+- Mike dit « Ici Mike. Essai radio. » (ou « Mike here. Radio check. » en anglais) dès que Spotter est ouvert. (En mode SILENCE, il s'ouvre sans parler.)
 
-Laissez le dossier à la même place. Si vous le déplacez, refaites creer_icone_bureau.bat.
-Elle ne s'ouvre jamais toute seule, sauf si vous activez demarrage_auto_activer.bat.
+
+NOUVEAU DANS LA 0.8.6
+- Avec le cadre Suite, Mike accueille dès le premier mot dans la langue du bouton FR / EN.
+
+
+NOUVEAU DANS LA 0.8.5 : VOS X (INCIDENTS)
+- Dès que le compteur d'iRacing monte, Mike le dit, sans attendre une ligne droite. Seuls le spotter, les appels aux puits
+  et un accident devant passent avant.
+- Course avec limite : « Un X. Il en reste 8. » À 3 X ou moins : « Attention, il reste 3 X. »
+- Course sans limite : « Un X. Total 5. » En pratique et en qualification : « Un X. », sans le reste.
+- Course avec seuil de pénalité : « Il en reste 3 avant la pénalité. » Mike donne toujours la limite la plus proche.
+- « Il en reste 8 » veut dire que le 8e vous sort de la course. Course en équipe : le compte de l'équipe sert pour le reste.
+- iRacing garde seulement le plus grave : si un 2X devient un 4X, Mike corrige (« Quatre X. »).
+- Au-delà de 40, il dit seulement les X. Jamais de version crue.
+- Cette annonce remplace « Limites de piste » (track limits). Clic droit > Sujets : « Vos X » pour l'éteindre.
+- Lecture seulement, par le SDK officiel d'iRacing. Essayé en simulation, pas encore en piste.
 
 
 NOUVEAU DANS LA 0.8.4 : VOTRE NOM
@@ -83,8 +89,8 @@ RÉGLAGES AU VOLANT : PRATIQUE ET COURSE, McLAREN 720S GT3 SEULEMENT
 
 LANGUE ET FORCE DES SACRES
 - Clic droit > Langue : Anglais (voix de Mike), Français (voix de Mike) ou Français (voix de Windows).
-  Mike commence TOUJOURS en anglais à l'ouverture. Si vous passez au français, c'est jusqu'à la fermeture de la Radio.
-  Les écoutes (demo, ecouter_tout, ecouter_coach) partent aussi en anglais, mais gardent la langue que vous y choisissez.
+  Dans la Suite, Mike suit le bouton FR / EN du cadre, à l'ouverture et quand vous le changez.
+  Ce menu change la langue jusqu'à la fermeture de Spotter, ou jusqu'au prochain clic sur FR / EN.
 - Clic droit > Force des sacres (visible en français) :
     Doux  : maudit, bout de viarge, torrieu
     Moyen : merde, fuck, ciboire (choisi au départ)
@@ -136,7 +142,7 @@ LES NEUF AJOUTS DE LA 0.6
 - Température de la piste et de l'air : quand elle change de plus de 2 degrés. Au plus une fois aux 2 minutes.
 - Tour de formation : au début, puis « Green flag soon. » vers la fin.
 - Vos sorties de piste, de façon APPROXIMATIVE : « We're off track. » après 2 secondes dehors ;
-  « Track limits. » seulement si iRacing ajoute un incident. Un simple passage sur le vibreur ne dit rien.
+  « Track limits. » (seulement si le sujet « Vos X » est éteint) si iRacing ajoute un incident. Un simple passage sur le vibreur ne dit rien.
 - Temps au tour : « Last lap, one forty-two point three. » aux 4 tours en course, aux 2 tours en essai,
   à chaque tour en qualification, et avec chaque meilleur tour. Tours propres seulement, de 20 secondes à 3 minutes.
 - Autre classe : « Faster class coming up behind. » / « Slower class traffic ahead. » à environ 10 secondes.
@@ -145,7 +151,7 @@ LES NEUF AJOUTS DE LA 0.6
   Aucune ne revient avant que les dix soient passées.
 - Râleries : seulement après trois ennuis en 5 minutes (places perdues, sorties), au plus une aux 10 minutes.
 Chaque sujet a sa case (clic droit > Sujets). Perles et râleries partagent la même.
-Réglages dans config.json, avec le Bloc-notes, Radio fermée : autre_classe_s, temp_deg, temps_tours, perles_min.
+Réglages dans config.json, avec le Bloc-notes, Spotter fermé : autre_classe_s, temp_deg, temps_tours, perles_min.
 
 
 LA COURSE
@@ -209,20 +215,19 @@ LA PETITE FENÊTRE
 - Clic droit : votre nom, tester la voix, la langue, la force des sacres, les termes crus, le casque ou haut-parleur,
   le volume (de 100 % à 5 %), les sujets (et avec la voix de Windows : la voix et la vitesse), verrouiller la position, quitter.
 - Glissez-la où vous voulez avec la souris.
-- demarrage_auto_activer.bat : la Radio s'ouvrira toute seule avec iRacing (facultatif).
 
 
 SI ELLE NE PARLE PAS
 Avec la voix de Windows seulement :
 « Aucune voix française dans Windows » : Paramètres de Windows > Heure et langue > Voix
-> Ajouter des voix > Français (Canada). Puis fermez et relancez la Radio.
+> Ajouter des voix > Français (Canada). Puis fermez et relancez Spotter.
 Autre problème : ouvrez une « Issue » sur GitHub avec diagnostic.txt (et erreurs.txt s'il existe).
-https://github.com/PapaBinz/papabinz-fuel-overlay/issues
+https://github.com/PapaBinz/papabinz-overlay-suite/issues
 
 
 LIMITES
 - Essence, puits et sortie viennent de PapaBinZ Fuel ; les chocs, de PapaBinZ Tire/Damage.
-  (Les chocs sont éteints au départ.) Si l'overlay est fermé, ou si sa page tablette est désactivée, la Radio se tait sur ces sujets.
+  (Les chocs sont éteints au départ.) Si l'overlay est fermé, ou si sa page tablette est désactivée, Mike se tait sur ces sujets.
 - L'endroit d'un choc est une estimation : iRacing ne le publie pas.
 - « Sortie libre » est l'estimation de Fuel, normalement pour votre classe seulement. Regardez toujours.
 - Tire/Damage a déjà sa propre voix (usure et température des pneus) : bouton SOUND / MUTE dans Tire/Damage.

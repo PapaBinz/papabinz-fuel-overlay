@@ -275,7 +275,7 @@ class Plus:
             if not self.long_dit and m - self.t_hors >= 2.0:
                 self.long_dit = True
                 self.ennuis.append((m, "hors"))
-                if m - self.t_off > 30:
+                if m - self.t_off > 30 and not (self._actif("x") and m - c.x.t < 5):    # le X vient de le dire
                     self.t_off = m
                     c._dire("hp_off", "sorties", "On est hors piste. Reviens prudemment.", vie=3)
             return
@@ -288,7 +288,7 @@ class Plus:
         elif not self.long_dit and n is not None and self.inc_hors is not None and n > self.inc_hors:
             self.t_retour = None                  # iRacing a compte la sortie : ce n'etait pas un simple vibreur
             self.ennuis.append((m, "hors"))
-            if m - self.t_lim > 60:
+            if m - self.t_lim > 60 and not self._actif("x"):      # 0.8.5 : le X est deja annonce
                 self.t_lim = m
                 c._dire("hp_lim", "sorties", "Limites de piste. Reste sur la piste.", vie=6, droite=True)
 

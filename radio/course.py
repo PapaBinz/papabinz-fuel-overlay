@@ -15,6 +15,7 @@ from collections import deque
 from statistics import median
 
 from course_plus import Plus
+from compteur_x import CompteurX
 from incident_devant import DEFAUT_INCIDENT, DetecteurIncident
 from regles import Phrase
 
@@ -87,6 +88,7 @@ class Course:
     def __init__(self, reglages, diag=lambda t: None, reperes=None):
         self.r, self.diag = reglages, diag
         self.plus = Plus(self, reperes)
+        self.x = CompteurX(self)                  # 0.8.5
         self.det = DetecteurIncident(dict(DEFAUT_INCIDENT, secondes=float(reglages.get("incident_s", 10))))
         self.session = None
         self.remettre()
@@ -94,6 +96,7 @@ class Course:
     def remettre(self):
         """Nouvelle session ou sortie de la voiture."""
         self.plus.remettre()
+        self.x.remettre()
         self.debut = None
         self.f = None                             # drapeaux de la lecture precedente
         self.depuis, self.dits = {}, {}           # nom -> debut de l'etat, derniere annonce
@@ -153,6 +156,7 @@ class Course:
         self._drapeaux(f, etat, course, voie, fini)
         self._penalites(f, voie, fini, ligne)
         self._incident(t, f, etat, voie)
+        self.x.etape(course, etat)
         if ligne:
             self._passage(f, course, fini)
         self._fin(f, course, fini)

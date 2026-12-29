@@ -181,6 +181,16 @@ for _n in range(10):
 for _n in range(2, 8):
     FR[f"ts_{_n}"] = (f"{_n}.",)
 
+# --- 0.8.5 : vos X et ce qu'il en reste. Jamais de sacre, jamais le nom.
+for _n, _t in ((1, "Un"), (2, "Deux"), (3, "Trois"), (4, "Quatre")):
+    FR[f"x_{_n}"] = (f"{_t} X.",)
+for _n in range(1, 41):
+    FR[f"xr_{_n}"] = (f"Il en reste {en_lettres(_n)}.",)
+    FR[f"xt_{_n}"] = (f"Total {en_lettres(_n)}.",)
+for _n in range(1, 4):
+    FR[f"xa_{_n}"] = (f"Attention, il reste {en_lettres(_n)} X.",)
+FR["x_pen"] = ("Avant la pénalité.",)
+
 for _k, _v in FR.items():                            # « Pilote » : seulement dans quelques situations
     if _k not in NOMMES:
         FR[_k] = tuple(sans_nom(_t) for _t in _v)

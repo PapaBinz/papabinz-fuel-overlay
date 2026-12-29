@@ -210,6 +210,17 @@ for _n in range(2, 8):
     PHRASES[f"ts_{_n}"] = (f"{_n}.", None)
 
 
+# --- 0.8.5 : vos X (points d'incident) et ce qu'il en reste. Jamais de version crue, jamais le nom.
+for _n, _t in ((1, "One X."), (2, "Two X."), (3, "Three X."), (4, "Four X.")):
+    PHRASES[f"x_{_n}"] = (_t, None)
+for _n in range(1, 41):
+    PHRASES[f"xr_{_n}"] = (f"{en_lettres(_n)} left.".capitalize(), None)
+    PHRASES[f"xt_{_n}"] = (f"Total {en_lettres(_n)}.", None)
+for _n in range(1, 4):
+    PHRASES[f"xa_{_n}"] = (f"Careful, {en_lettres(_n)} X left.", None)
+PHRASES["x_pen"] = ("Before the penalty.", None)
+
+
 # 0.7 : « Pilote » au plus une fois par tour. Seules ces situations disent le nom ; elles ont aussi
 # une version enregistree sans le nom (<cle>_sp.wav), jouee si le nom a deja ete dit pendant ce tour.
 NOMMES = ("essai", "course", "seance", "dr_damier", "ry_best", "ra_5", "sa_8")

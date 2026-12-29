@@ -288,7 +288,7 @@ class Cadre:
         if not commun.existe(c):
             self._dire("manque", commun.PAR_CLE[c][1])
             return False
-        commun.ouvrir(c)
+        commun.ouvrir(c, self.r["langue"])
         self.attente[c] = ("on", time.time() + 40)
         return True
 

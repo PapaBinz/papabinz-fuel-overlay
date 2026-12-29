@@ -10,6 +10,8 @@ Lecture seule du SDK officiel (pyirsdk). Rien n'est envoye a iRacing.
 import threading
 import time
 
+from compteur_x import limite
+
 
 class InfosSession:
     CADENCE_S = 5.0
@@ -24,6 +26,7 @@ class InfosSession:
         self.boite = self.limite_ms = self.capacite = None     # 0.4 : ma boite, vitesse des puits, reservoir
         self.temps_classe = {}               # 0.6 : {voiture: tour estime de sa classe, en secondes}
         self.vent = "?"
+        self.limites_x = (None, None, None)  # 0.8.5 : exclusion, premier seuil, seuils suivants
         self.rates = 0                       # lectures ratees (pour diagnostic.txt)
         self.actif = False                   # leve par l'overlay quand iRacing repond
         self._reveil = threading.Event()
@@ -81,6 +84,9 @@ class InfosSession:
             self.limite_ms = x if 5 < x < 60 else None
         except (IndexError, ValueError):
             self.limite_ms = None
+        o = wi.get("WeekendOptions") or {}
+        self.limites_x = tuple(limite(o.get(k)) for k in
+                               ("IncidentLimit", "IncidentWarningInitialLimit", "IncidentWarningSubsequentLimit"))
         self.longueur_km, self.piste = val, nom
         return True
 

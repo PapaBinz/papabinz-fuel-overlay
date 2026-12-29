@@ -35,7 +35,7 @@ from premier_plan import garder_devant, menu_ouvert
 from regles import ETAT_PUITS, SUJETS, File, Regles, nombre
 from voix import Voix, duree
 
-VERSION = "0.8.4"
+VERSION = "0.8.6"
 PORT_VERROU = 47835
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 F_CONFIG = os.path.join(DOSSIER, "config.json")
@@ -50,7 +50,8 @@ VALEURS_COURSE = ("SessionNum", "SessionTime", "SessionState", "SessionFlags", "
                   "PlayerTrackSurface", "OnPitRoad", "Speed", "LapDistPct", "LapLastLapTime", "LapBestLapTime",
                   "Precipitation", "WeatherDeclaredWet", "CarIdxLapDistPct", "CarIdxLapCompleted", "CarIdxTrackSurface",
                   "CarIdxOnPitRoad", "CarIdxClass", "CarIdxLastLapTime", "CarIdxBestLapTime",
-                  "TrackTempCrew", "TrackTemp", "AirTemp", "PlayerCarMyIncidentCount")
+                  "TrackTempCrew", "TrackTemp", "AirTemp", "PlayerCarMyIncidentCount",
+                  "PlayerCarTeamIncidentCount")
 COACH_EXEMPLES = ("co_pret", "co_pv+co_p2+co_gaz", "co_pv+co_tard", "co_pv+co_tot", "co_pv+co_p3+co_fort", "co_pv+co_vite",
                   "co_pv+co_levee", "co_pv+co_glisse", "co_pv+co_abs", "co_mieux", "co_top", "co_reg",
                   "rg_ent+bb_54+vg_7", "rg_sous+bb_53+vg_7", "rg_tc+ts_3", "rg_ok", "rg_non+bb_54+vg_2")
@@ -200,7 +201,7 @@ class SourceIRacing:
             c.update(genre=genre, qualif="qual" in genre.lower(), pace=ses.pace, tours_total=ses.tours_total.get(num),
                      longueur_m=ses.longueur_km * 1000.0 if ses.longueur_km else None,
                      eco=bool(((f or {}).get("trafic") or {}).get("eco")), piste=ses.piste,
-                     temps_classe=ses.temps_classe, **infos_fuel(f))
+                     temps_classe=ses.temps_classe, limites_x=ses.limites_x, **infos_fuel(f))
             sdk["mike"] = c
         return True, f, p, sdk
 
@@ -313,7 +314,8 @@ class SourceDemo:
                 "CarIdxLapDistPct": [k % 1.0 for k in x] + [arretee if vu else -1],
                 "CarIdxLapCompleted": n + [0], "CarIdxTrackSurface": [3, 3, 3, 3, 3 if vu else -1],
                 "CarIdxOnPitRoad": [False, dans(52, 60), False, False, False], "CarIdxClass": [1, 1, 1, 3, 2],
-                "TrackTempCrew": 31.0 if t < 70 else 34.0, "AirTemp": 22.0, "PlayerCarMyIncidentCount": int(t > 63.5),
+                "TrackTempCrew": 31.0 if t < 70 else 34.0, "AirTemp": 22.0, "PlayerCarMyIncidentCount": 9 + (t > 63.3) + 2 * (t > 80) + 2 * (t > 81.5) + (t > 95),
+                "limites_x": (17, None, None),
                 "temps_classe": {0: 25.0, 1: 25.0, 2: 25.0, 3: 21.4}, "piste": "demo", "arret_s": 14.0,
                 "etat_puits": "ouvert" if t > 84 else None, "alerte_pit": False,
                 "genre": "Race", "qualif": False, "pace": set(), "tours_total": 5, "longueur_m": L}
@@ -350,14 +352,15 @@ class Radio:
         if defaut is None:
             raise SystemExit("config_defaut.json manque : decompressez tout le zip dans un dossier.")
         self.cfg = fusion(defaut, charger_json(F_CONFIG))
-        if not demo:                                 # 0.8.1 : Mike commence toujours en anglais
-            self.cfg["voix"]["langue"] = "en"
+        if not demo:                                 # la langue du cadre Suite ; sans le cadre, toujours l'anglais
+            self.cfg["voix"]["langue"] = "fr_mike" if os.environ.get("PAPABINZ_LANGUE") == "fr" else "en"
         if tout and not self._mike():
             self.cfg["voix"]["langue"] = "en"           # la liste demande une voix enregistree
         self.liste = [(k, i) for k in PHRASES
                       if not k.startswith("litres_") or k in ("litres_1", "litres_42", "litres_105")
                       if not k.startswith("s_") or k in ("s_4", "s_32", "s_120")
                       if not k.startswith(("pos_", "deg_", "lt_", "dx_")) or k in ("pos_8", "deg_34", "lt_1_42", "dx_3")
+                      if not k.startswith(("xr_", "xt_")) or k in ("xr_8", "xt_5")
                       if not k.startswith(("co_", "rg_", "bb_", "vg_", "ts_"))
                       for i in ((0, 1) if a_version_crue(k, self._code()) else (0,))] if tout else None
         if tout:
@@ -393,7 +396,7 @@ class Radio:
         self._debut = self._fin_phrase = time.time()
         self._fenetre()
         self._sauver()
-        self._diag(f"--- PapaBinZ Radio {VERSION} ---")
+        self._diag(f"--- PapaBinZ Spotter {VERSION}, langue {self.cfg['voix']['langue']} ---")
         self.visib = Visibilite(self.root, auto and not demo)
 
     # ------------------------------------------------------------ dessin
@@ -411,7 +414,7 @@ class Radio:
         if WINDOWS:
             self.e = min(max(self.root.winfo_fpixels("1i") / 96.0, 1.0), 4.0)
         a = self.cfg["affichage"]
-        self.root.title("PapaBinZ Radio")
+        self.root.title("PapaBinZ Spotter")
         self.root.overrideredirect(True)
         self.root.attributes("-topmost", True)
         self.root.geometry(f"{int(self.W * self.e)}x{int(self.H * self.e)}+{a['x']}+{a['y']}")
@@ -430,7 +433,7 @@ class Radio:
         px = lambda n: -int(n * s)
         muet = self.r.get("silence")
         c.create_rectangle(1, 1, self.W * s - 2, self.H * s - 2, outline=self.TRAIT)
-        c.create_text(12 * s, 18 * s, anchor="w", text="PapaBinZ RADIO", fill=self.CYAN, font=(POLICE, px(14), "bold"))
+        c.create_text(12 * s, 18 * s, anchor="w", text="PapaBinZ SPOTTER", fill=self.CYAN, font=(POLICE, px(13), "bold"))
         b = self._bouton = [v * s for v in (self.W - 98, 7, self.W - 10, 30)]
         c.create_rectangle(*b, fill=self.ROUGE if muet else "#1d242d", outline=self.TRAIT)
         c.create_text((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, text="SILENCE", font=(POLICE, px(12), "bold"),
@@ -460,7 +463,7 @@ class Radio:
                       fill=self.GRIS, font=(POLICE, px(11)))
         texte, urgent, quand = self.derniere
         if muet:
-            t, coul = "La radio se tait.", self.GRIS
+            t, coul = "Mike se tait.", self.GRIS
         elif self.voix.etat == "sans_francais" and not self._mike():
             t, coul = "Aucune voix française dans Windows : voir LISEZMOI.txt", self.ORANGE
         elif self.voix.etat == "erreur" and not self._mike() and not (texte and time.time() - quand < 6):
@@ -624,7 +627,7 @@ class Radio:
             return
         s = self.e
         f = self.f_nom = tk.Toplevel(self.root, bg=self.FOND)
-        f.title("PapaBinZ Radio")
+        f.title("PapaBinZ Spotter")
         f.resizable(False, False)
         f.attributes("-topmost", True)
         police = lambda n, *g: (POLICE, -int(n * s), *g)
@@ -886,7 +889,7 @@ class Radio:
             calme = maint - self._droite > 0.4 and not self.spotter.a_cote
             p, couper = self.file.suivante(maint, self.voix.parle, self.niveau, calme)
             if p:
-                if couper and self.en_cours and maint - self.en_cours[1] < 0.7 * self.en_cours[2]:
+                if couper and self.en_cours and self.en_cours[0].cle != p.cle and maint - self.en_cours[1] < 0.7 * self.en_cours[2]:
                     self.file.remettre(self.en_cours[0])
                 self._annoncer(p.texte, p.urgent, couper, p.son, niveau=p.niveau, phrase=p)
 
@@ -944,7 +947,7 @@ if __name__ == "__main__":
         verrou = verrou_instance(PORT_VERROU)
         if verrou is None:
             if not demander_premier_plan(PORT_VERROU):
-                avertir_deja_ouvert("PapaBinZ Radio")
+                avertir_deja_ouvert("PapaBinZ Spotter")
             sys.exit(0)
     r = Radio(demo=demo, auto="--auto" in sys.argv, tout=tout, coach=coach)
     if verrou is not None:

@@ -30,6 +30,7 @@ SUJETS = [("essence", "Essence (tours restants, dernier tour)"),
           ("temps", "Vos temps au tour"),
           ("temperature", "Température de la piste et de l'air"),
           ("formation", "Tour de formation"),
+          ("x", "Vos X (incidents) et ce qu'il en reste"),
           ("sorties", "Vos sorties de piste (approximatif)"),
           ("classes", "Autre classe plus rapide ou plus lente"),
           ("perles", "Perles de sagesse et râleries"),
@@ -70,7 +71,7 @@ def zone_choc(texte):
 
 # 0.8.2 : les seules phrases recommencees quand le spotter les coupe
 A_REPRENDRE = {"critique", "ess_proch", "ess_ce", "etat_puits", "non_coche", "litres", "dernier", "dr_vert", "dr_neutre", "dr_rouge", "pen_lever",
-               "pen_noir", "pen_puits", "pen_rappel", "pen_rep", "pen_dq", "rg_ent", "rg_sous", "rg_tc", "rg_ok", "rg_non"}
+               "x", "pen_noir", "pen_puits", "pen_rappel", "pen_rep", "pen_dq", "rg_ent", "rg_sous", "rg_tc", "rg_ok", "rg_non"}
 
 
 class Phrase:

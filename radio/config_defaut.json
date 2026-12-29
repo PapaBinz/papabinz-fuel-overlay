@@ -19,7 +19,7 @@
                 "drapeaux": true, "penalites": true, "incident": true, "fin": true,
                 "ecarts": true, "rivaux": true, "coach": true, "reglages": true, "rythme": true, "compte_boite": true, "compte_service": true,
                 "position": true, "sortie_pos": true, "temps": true, "temperature": true,
-                "formation": true, "sorties": true, "classes": true, "perles": true,
+                "formation": true, "x": true, "sorties": true, "classes": true, "perles": true,
                 "degats": false, "pluie": true, "aspiration": false}
   },
   "ports": {"fuel": 8765, "pneus": 8766},

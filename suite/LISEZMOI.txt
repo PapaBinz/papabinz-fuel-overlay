@@ -1,8 +1,15 @@
-﻿PAPABINZ SUITE 1.1
+﻿PAPABINZ SUITE 1.2
 ==================
 
 Un seul cadre pour ouvrir et fermer vos overlays iRacing :
-Fuel (avec Pit Exit), Tire-Damage, Wind & Draft, Race Engineer et Radio.
+Fuel (avec Pit Exit), Tire-Damage, Wind & Draft, Race Engineer et Spotter
+(Mike, qui s'appelait Radio avant).
+
+NOUVEAU DANS LA 1.2
+- Radio s'appelle maintenant Spotter. C'est toujours Mike.
+- Mike annonce chaque X (incident) dès qu'iRacing le compte et, en course,
+  combien il en reste s'il y a une limite.
+- Mike vous accueille dans la langue choisie sur le cadre (FR ou EN).
 
 INSTALLER (une seule fois)
 1. Fermez vos overlays et l'ancien cadre PapaBinZ s'ils sont ouverts.
@@ -14,9 +21,9 @@ Tout est inclus : rien d'autre à installer, et pas besoin d'Internet.
 Si Windows affiche un avertissement : Informations complémentaires, puis
 Exécuter quand même.
 
-VOUS AVEZ DÉJÀ LA SUITE 1.0
+VOUS AVEZ DÉJÀ LA SUITE 1.0 OU 1.1
 Faites la même chose dans un nouveau dossier. Vos réglages, la position du
-cadre et vos choix sont repris. L'icône du Bureau ouvre ensuite la 1.1.
+cadre et vos choix sont repris. L'icône du Bureau ouvre ensuite la 1.2.
 
 SE SERVIR DU CADRE
 - Un clic sur un logo ouvre l'overlay. Un autre clic le ferme.
@@ -27,7 +34,7 @@ SE SERVIR DU CADRE
 - Mes overlays rouvre d'un coup ceux que vous utilisiez la dernière fois
   (ceux qui sont restés ouverts ensemble au moins une minute).
 - TOUT FERMER ferme tous les overlays. Le cadre reste ouvert.
-- FR / EN change la langue du cadre et celle de Mike dans Radio, tout de suite.
+- FR / EN change la langue du cadre et celle de Mike dans Spotter, tout de suite.
   Les autres overlays gardent la leur.
 - Glissez le cadre pour le déplacer. Clic droit : taille, verrou, dossier de
   l'overlay, fermer avec iRacing, fermer le cadre.
@@ -52,7 +59,7 @@ RAPPEL DES MISES À JOUR
   par-dessus le sien dans "overlays". Vos réglages sont gardés.
 
 BON À SAVOIR
-- PapaBinZ Radio lit l'essence dans Fuel : ouvrez les deux ensemble.
+- PapaBinZ Spotter lit l'essence dans Fuel : ouvrez les deux ensemble.
 - Le Mans Ultimate n'est pas dans cette Suite.
 - Le cadre lit une seule donnée du SDK officiel d'iRacing : êtes-vous en
   piste. Il n'envoie aucune commande à iRacing.

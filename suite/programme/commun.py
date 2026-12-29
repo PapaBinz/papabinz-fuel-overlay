@@ -13,7 +13,7 @@ import sys
 import threading
 import time
 
-VERSION = "1.1"
+VERSION = "1.2"
 WINDOWS = sys.platform.startswith("win")
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 SUITE = os.path.dirname(DOSSIER)
@@ -26,10 +26,10 @@ OVERLAYS = [
     ("wind", "Wind & Draft", "papabinz_vent.py", 47834, "PapaBinZ-Wind-Draft",
      ["PapaBinZ Wind & Draft", "PapaBinZ Wind Overlay"]),
     ("engineer", "Race Engineer", "papabinz_ingenieur.py", 47833, "PapaBinZ-Race-Engineer", ["PapaBinZ Race Engineer"]),
-    ("radio", "Radio", "papabinz_radio.py", 47835, "PapaBinZ-Radio", ["PapaBinZ Radio"]),
+    ("radio", "Spotter", "papabinz_radio.py", 47835, "PapaBinZ-Radio", ["PapaBinZ Radio"]),
 ]
 PAR_CLE = {o[0]: o for o in OVERLAYS}
-PAGE = "https://github.com/PapaBinz/papabinz-fuel-overlay/releases"
+PAGE = "https://github.com/PapaBinz/papabinz-overlay-suite/releases"
 DECALAGE = 100                       # port de fermeture = port du verrou + 100
 MOT = b"PAPABINZ FERMER"
 IGNORER = {"appdata", "node_modules", "windows", "program files", "program files (x86)", "programdata",
@@ -75,7 +75,7 @@ def racines():
 
 # ---------------------------------------------------------------- rappel des mises a jour
 # Une simple lecture publique de la page GitHub, au plus une fois par jour. Rien n'est telecharge ni installe.
-API = "https://api.github.com/repos/PapaBinz/papabinz-fuel-overlay/releases?per_page=100"
+API = "https://api.github.com/repos/PapaBinz/papabinz-overlay-suite/releases?per_page=100"
 ETIQUETTES = {"fuel": "v", "tire": "tire-v", "wind": "wind-v", "engineer": "engineer-v", "radio": "radio-v",
               "suite": "suite-v"}
 
@@ -196,8 +196,10 @@ def pythonw():
     return p if WINDOWS and os.path.exists(p) else sys.executable
 
 
-def ouvrir(cle):
-    subprocess.Popen([pythonw(), *OPTIONS, os.path.join(DOSSIER, "ouvrir.py"), cle], cwd=DOSSIER)
+def ouvrir(cle, langue=None):
+    """langue : celle du bouton FR / EN, donnee directement a l'overlay."""
+    env = dict(os.environ, PAPABINZ_LANGUE=langue) if langue else None
+    subprocess.Popen([pythonw(), *OPTIONS, os.path.join(DOSSIER, "ouvrir.py"), cle], cwd=DOSSIER, env=env)
 
 
 def fermer(cle):
