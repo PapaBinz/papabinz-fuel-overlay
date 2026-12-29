@@ -25,7 +25,7 @@ NOUVEAU DANS LA 0.8.5 : VOS X (INCIDENTS)
 - iRacing garde seulement le plus grave : si un 2X devient un 4X, Mike corrige (« Quatre X. »).
 - Au-delà de 40, il dit seulement les X. Jamais de version crue.
 - Cette annonce remplace « Limites de piste » (track limits). Clic droit > Sujets : « Vos X » pour l'éteindre.
-- Lecture seulement, par le SDK officiel d'iRacing. Essayé en simulation, pas encore en piste.
+- Lecture seulement, par le SDK officiel d'iRacing. Essayé en piste par l'auteur : ça marche.
 
 
 NOUVEAU DANS LA 0.8.4 : VOTRE NOM

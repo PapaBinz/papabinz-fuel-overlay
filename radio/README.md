@@ -29,7 +29,7 @@ Spotter 0.8.6 is included in [PapaBinZ Suite 1.2](https://github.com/PapaBinz/pa
 ## Good to know
 - Fuel and pit advice need [PapaBinZ Fuel](https://github.com/PapaBinz/papabinz-overlay-suite) running.
 - The menus are mostly in French for now.
-- The incident calls, the coach, the early fuel calls and the name box are new and have been tested in simulation, not on track yet. Names spoken by a Windows voice have not been tested on a real Windows PC yet; if one does not work, please open an [issue](https://github.com/PapaBinz/papabinz-overlay-suite/issues).
+- The incident calls have been tried on track by the author and work. The coach, the early fuel calls and the name box have been tested in simulation, not on track yet. Names spoken by a Windows voice have not been tested on a real Windows PC yet; if one does not work, please open an [issue](https://github.com/PapaBinz/papabinz-overlay-suite/issues).
 - Run only one spotter at a time. If you use CrewChief, keep it installed until you trust Mike.
 - A spotter can be wrong. Always look.
 
